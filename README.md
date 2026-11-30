@@ -1,0 +1,165 @@
+# Baba Is You – porting 3DS: cose da fare
+
+Stato attuale: il gioco compila e gira su Azahar. Funzionano livelli, regole, movimento,
+undo, restart, vittoria, salvataggi, mappa con cursore, menu principale, slot e crediti.
+Gli sprite si vedono con i colori della palette.
+
+Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · **P3** = rifinitura
+
+---
+
+## 1. Bug da verificare (P1)
+
+- [ ] **Sblocco della mappa**: dopo le correzioni (`UNITNAME = "path"` e `LEVELFILE` sui
+      sentieri, ordine `openlevels()` → `revealpaths()`), verificare con uno slot nuovo che
+      vincere il livello 0 apra il sentiero verso il livello 1.
+- [ ] **Bandiera che non dà la vittoria al secondo ingresso**: verificare dopo
+      `objects_clear_level()`. Se persiste, controllare `log.txt`:
+  - compare `MF_win` ma non `level_load 106level` → problema nel ritorno alla mappa;
+  - non compare `MF_win` → problema nella rilevazione in `block()`.
+- [ ] Togliere i log di diagnostica (`MF_win`, `level_load`) quando tutto funziona.
+- [ ] Verificare l'ordine delle operazioni di fine turno in `MF_update()` (ricostruito,
+      non presente negli script originali): `block` → `fallblock` → `levelblock` → `code` →
+      `findplayer` → `newundo`. Testare livelli con FALL, MORE, MAKE, TELE, conversioni.
+- [ ] Verificare undo dopo conversioni (`X IS Y`) e dopo `MAKE`.
+
+## 2. Mappa e progressione (P1/P2)
+
+- [ ] **Animazione di sblocco** al ritorno sulla mappa: collegare `unlockeffect()`,
+      `mapunlock()` e `gateunlock()` (`map.c`) al ciclo principale, impostando
+      `UNLOCK`/`UNLOCKTIMER` e bloccando l'input con `IGNORE` durante l'animazione.
+- [ ] **Contatore delle mappe completate** (`<mondo>_clears` → `total`): incrementarlo quando
+      una mappa raggiunge il suo `unlockcount`. Alcuni cancelli lo richiedono.
+- [ ] **Bonus** (`MF_bonus` → `host_bonus`): salvare `<mondo>_bonus` → `total`.
+- [ ] **Conversione dei livelli** (`LEVEL IS X`): `MF_levelconversion()` è uno stub;
+      collegare `handleconvertedlevels()`.
+- [ ] **Icone dei livelli**: sostituire i quadrati con gli sprite indicati in `[icons]` del
+      `.ld`, e gli stili di `VISUALSTYLE` (numeri, lettere, puntini, icona).
+- [ ] **Sprite del cursore** della mappa (ora è un contorno rosa).
+- [ ] **Nome del livello sotto il cursore**, mostrato sullo schermo inferiore.
+- [ ] Livelli speciali: `305level` (galleria, `MF_setart`), livelli "best" e "?".
+
+## 3. Audio (P2)
+
+- [ ] Inizializzare `ndsp` (richiede il dump del firmware DSP sulla console: `sdmc:/3ds/dspfirm.cdc`).
+- [ ] Formato: convertire i file di `Data/Music` e `Data/Sounds` con uno script Python
+      (PCM 16 bit per gli effetti, OGG con `3ds-libvorbisidec` per la musica),
+      oppure tutto in PCM se lo spazio lo consente.
+- [ ] Effetti: suonare `TURNSOUND` e `REMOVALSOUND` di `generaldata2` a fine turno,
+      e i suoni diretti (`MF_playsound`, `_freq`, `_full`).
+- [ ] Musica del livello/mappa (chiave da individuare nel `.ld` / `world_data.txt`),
+      `MF_playmusic`, `MF_musicstate` (musica attenuata quando non c'è nessun YOU).
+- [ ] Applicare i volumi delle impostazioni (`music`, `sound`).
+- [ ] Rimettere `Data/Music` e `Data/Sounds` nella romfs (ora esclusi per dimensione).
+
+## 4. Grafica mancante (P2)
+
+- [ ] **Font originale**: usare le lettere-sprite del gioco al posto del font di sistema
+      (rimuovere poi `ui_glyph()`). Verificare in `Data/Sprites` come si chiamano le lettere.
+- [ ] **Icone dei pulsanti nei tutorial** (`createcontrolicon`, oggetti `ControlIcon`):
+      ora non vengono disegnate. Il font di sistema 3DS ha i glifi dei tasti
+      (U+E000 = A, U+E001 = B, U+E002 = X, U+E003 = Y, U+E004 = L, U+E005 = R).
+- [ ] **Regole bloccate**: disegnare la croce sulle parole delle regole annullate
+      (oggetti `Ingame_blocked`).
+- [ ] **Particelle** (`MF_particles`, `MF_particle`, `doparticles`): vittoria, distruzione,
+      fumo, TELE, effetti WIN/BEST/HOT/SLEEP (`doeffect`).
+- [ ] **Particelle del livello** (`levelparticles`: neve, bolle, nuvole…).
+- [ ] **Sfondi** (`[images]` nel `.ld`, `MF_loadbackimage`).
+- [ ] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
+      interpolare `x`/`y` verso la posizione (`POSITIONING`).
+- [ ] **Oggetti FLOAT**: piccolo spostamento verso l'alto/ondeggiamento.
+- [ ] **Rotazione del livello** (`LEVEL IS UP/LEFT/RIGHT`, `MF_levelrotation`) e
+      scorrimento (`LEVEL IS MOVE/FALL`, `MF_scrollroom`).
+- [ ] **Transizione** tra livelli (`dotransition`).
+- [ ] **Impostazione "grid"**: disegnare la griglia.
+- [ ] **Tooltip undo/restart** (`undotooltip`), mostrato dall'engine dopo che il giocatore muore.
+
+## 5. Sequenze di intro e finale (P2)
+
+- [ ] **Intro** (`dointro`, `MF_intro`): fiori, rivelazione delle parole al primo avvio.
+- [ ] **Finale** (`ending`): regole END, fasi 1–6, crediti a tessere
+      (`MF_hack_removecredit` / `MF_hack_movecredit` sono stub), oggetti `Flower_center`,
+      `Ending_credits`, `Ending_theend`. Contiene la riga aggiunta "conversion (lua-c): drice".
+- [ ] **ALL IS DONE** (`allisdone`, `MF_allisdone`).
+- [ ] **Crediti completi**: aggiungere tester e ringraziamenti trascrivendoli dal gioco PC
+      (non sono nei file di dati).
+
+## 6. Adattamento ai due schermi (P2/P3)
+
+### Schermo superiore (400×240): il livello
+- [ ] **Scala degli sprite**: con una mappa 33×18 la casella è di circa 12 px, quindi gli sprite
+      da 24 px vengono ridotti a 0,5×. Con fattori non interi (es. 0,48) i pixel diventano
+      irregolari. Opzioni:
+  - generare nello script di conversione versioni già ridotte (12 px, 8 px) con filtro
+    "area" e scegliere quella più vicina;
+  - oppure usare `GPU_LINEAR` solo quando la scala è < 1.
+- [ ] **Livelli grandi** (es. 35×20, 52×30): con 400 px le caselle scendono sotto i 10 px e le
+      parole diventano illeggibili. Aggiungere una **modalità zoom** (L/R) con telecamera
+      che segue gli oggetti YOU, rispettando l'impostazione "disable zooming".
+- [ ] Valutare una **modalità a due schermi** per i livelli alti: righe superiori sullo
+      schermo di sopra, inferiori su quello di sotto (sacrificando il pannello regole).
+- [ ] Bordo del livello: usare lo sprite del bordo invece del colore pieno.
+
+### Schermo inferiore (320×240): informazioni e comandi
+- [ ] **Pannello regole**: ora mostra solo "X is Y" senza condizioni. Usare il formato di
+      `writerules()` (con ON, NEAR, LONELY, NOT…), su più colonne e con scorrimento
+      se le regole sono molte.
+- [ ] **Intestazione**: numero e nome del livello in alto.
+- [ ] Pulsanti touch con icone e dimensione ≥ 40 px; eventualmente "zoom" e "regole".
+
+### Menu
+- [ ] **Pausa**: con molti livelli l'elenco regole di `writerules()` esce dallo schermo.
+      Spostarlo sullo schermo superiore con `MF_uiscreen(1)` (come per gli slot).
+- [ ] **Impostazioni**: verificare che le etichette degli slider ("input repeat delay:") non
+      escano a sinistra; eventualmente accorciarle o spostare gli slider a destra.
+- [ ] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente
+      (32 caratteri per riga sullo schermo inferiore, 40 su quello superiore).
+- [ ] **Schermo superiore nei menu**: ora è nero; mostrare logo o titolo.
+- [ ] **Finale e crediti a tessere**: usano tessere da 96 px pensate per schermi grandi:
+      ridurle (scala 0,5) o mostrarle sullo schermo superiore.
+- [ ] **Transizioni e particelle**: rivedere le dimensioni (pensate per risoluzioni PC).
+
+### Extra
+- [ ] **3D stereoscopico** (opzionale): regole e parole leggermente "in avanti", oggetti
+      al livello del piano, sfondo indietro.
+
+## 7. Stabilità e prestazioni (P2)
+
+- [ ] **Salvataggio sicuro**: scrivere su SD anche quando si preme HOME o si chiude il
+      coperchio (`aptHook` con `APTHOOK_ONSUSPEND` / `APTHOOK_ONEXIT`).
+- [ ] **New 3DS**: attivare la CPU veloce con `osSetSpeedupEnable(true)`.
+- [ ] **Old 3DS**: misurare i tempi di `code()` nei livelli con molte parole;
+      evitare il `qsort` di tutte le unità a ogni fotogramma (riordinare solo quando cambia).
+- [ ] **Memoria**: `MAX_STRINGS = 16` in `baba.h` per gli oggetti; limitare la cache degli
+      sprite (LRU) se i livelli grandi la riempiono.
+- [ ] Ridurre i messaggi `MF_alert` ripetitivi nel log (debug rimasto dal codice originale).
+
+## 8. Stub dell'engine da implementare o confermare
+
+| Funzione | Stato | Note |
+|---|---|---|
+| `MF_loop("clear"/"new"/"transition")` | stub | usata da mappa e finale |
+| `MF_levelconversion` | stub | vedi sezione 2 |
+| `MF_intro`, `MF_allisdone`, `MF_end` | parziale | vedi sezione 5 |
+| `MF_setart`, `MF_gateeffect` | stub | galleria, effetto cancelli |
+| `MF_changesprite`, `MF_restoredefaults`, `MF_defaultsprite` | stub | gli sprite cambiati funzionano già via cache; servono per le icone |
+| `MF_particles`, `MF_particle` | stub | vedi sezione 4 |
+| `MF_levelrotation`, `MF_scrollroom` | parziale | vedi sezione 4 |
+| `MF_playsound*`, `MF_playmusic`, `MF_channelvolume` | stub | vedi sezione 3 |
+| `MF_filelist`, `MF_dirlist`, `MF_sublayer` | stub | solo editor / livelli custom |
+
+## 9. Fuori dal porting (per ora)
+
+- [ ] Editor di livelli e livelli personalizzati (menu nascosti dal profilo `"n"`).
+- [ ] Lingue diverse dall'inglese (servirebbero i glifi nel font).
+- [ ] Secondo giocatore (`YOU2`).
+- [ ] Pacchetto `.cia` con banner e installazione nel menu HOME (`makerom`, `bannertool`).
+
+## 10. Distribuzione
+
+- Distribuire **solo il codice** (sorgenti C, Makefile, script Python), mai i file del
+  gioco (`Data/`: sprite, livelli, musica). Ognuno deve usare la propria copia di
+  Baba Is You: copiare `Data/` in `romfs/` ed eseguire `convert_png.py`.
+- Scrivere un `README.md` con: requisiti (devkitPro, Python + Pillow), struttura delle
+  cartelle, conversione, compilazione e crediti
+  (gioco di Arvi Teikari; conversione Lua-C: DrIce).
