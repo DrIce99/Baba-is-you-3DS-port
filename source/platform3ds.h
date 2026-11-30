@@ -1,0 +1,88 @@
+#ifndef PLATFORM3DS_H
+#define PLATFORM3DS_H
+
+#include <3ds.h>
+#include <citro2d.h>
+#include "baba.h"
+
+#define TOP_W 400
+#define TOP_H 240
+#define BOT_W 320
+#define BOT_H 240
+#define BASE_TILE 16                     /* game "tilesize" on 3DS */
+
+#define SAVE_DIR  "sdmc:/3ds/babaisyou"
+#define ROMFS_DIR "romfs:/"
+
+/* game key ids (values.lua: keys) */
+enum { K_RIGHT = 0, K_UP = 1, K_LEFT = 2, K_DOWN = 3, K_IDLE = 4, K_RESTART = 5, K_UNDO = 6 };
+
+/* ---- 3DS button mapping: change here ---- */
+#define BTN_IDLE     (KEY_A)
+#define BTN_UNDO     (KEY_B | KEY_L)
+#define BTN_RESTART  (KEY_Y)
+#define BTN_PAUSE    (KEY_START)
+#define BTN_RULES    (KEY_SELECT)
+#define BTN_CONFIRM  (KEY_A)
+#define BTN_BACK     (KEY_B)
+
+#define DIR_RIGHT (KEY_DRIGHT | KEY_CPAD_RIGHT)
+#define DIR_UP    (KEY_DUP    | KEY_CPAD_UP)
+#define DIR_LEFT  (KEY_DLEFT  | KEY_CPAD_LEFT)
+#define DIR_DOWN  (KEY_DDOWN  | KEY_CPAD_DOWN)
+
+/* host state */
+extern bool host_won, host_bonus, host_restart_req, host_end;
+extern bool show_rules;
+
+/* main3ds.c */
+void game_boot(void);
+void game_turn(int keyid);
+void game_undo(void);
+void game_restart(bool force);
+void game_to_main(void);
+void layout_level(void);
+bool in_game(void);
+void slot_start(int slot);
+void host_log(const char *s);
+
+/* level3ds.c (pending: .l tile decoding) */
+bool level_load(const char *levelname);
+bool map_enter(void);                    /* A on a map: enter the level under the cursor */
+
+/* input3ds.c / menu3ds.c */
+void input_update(void);
+void menu3ds_update(u32 down, u32 held, const touchPosition *tp);
+const char *menu3ds_selected(void);
+void touch_buttons_game(int *n, const char *const **labels);
+
+/* storage3ds.c */
+void storage_init(void);
+void storage_flush(void);
+void storage_erase(const char *savefile);
+
+/* objects3ds.c */
+#define ID_BASE 16
+typedef struct HostObj { Unit u; int c1, c2; bool alive, pending, top; } HostObj;
+HostObj *host_obj(int id);
+int  host_first(void);
+int  host_next(int id);
+void objects_gc(void);
+void objects_clear_ui(void);
+void objects_clear_level(void);
+void map_resize(int w, int h);
+
+/* render3ds.c */
+void render_init(void);
+void render_frame(void);
+void render_exit(void);
+
+/* sprites3ds.c */
+void sprites_init(void);
+void sprites_new_level(void);
+u32  sprites_colour(int c1, int c2);
+const C2D_Image *sprite_for_unit(const Unit *u, int wobble);
+int  sprites_wobble_frame(void);
+void sprites_draw(const C2D_Image *img, float cx, float cy, float scale, u32 colour, float depth);
+
+#endif

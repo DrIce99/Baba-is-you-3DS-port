@@ -1,0 +1,206 @@
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include <sys/stat.h>
+#include "platform3ds.h"
+
+bool host_won, host_bonus, host_restart_req, host_end;
+bool show_rules = true;
+static FILE *logfile;
+
+void host_log(const char *s) {
+    if (logfile) { fputs(s, logfile); fputc('\n', logfile); }
+}
+
+bool in_game(void) { return menu.count > 0 && streq(menu.data[0], "ingame"); }
+
+/* Fits the level on the top screen. Menus use tilesize directly on the bottom screen. */
+void layout_level(void) {
+    double tm = fmin(TOP_W / (double)(roomsizex * BASE_TILE), TOP_H / (double)(roomsizey * BASE_TILE));
+    spritedata->values[TILEMULT] = tm;
+    spritedata->values[SPRITEMULT] = 1;
+    generaldata2->values[ZOOM] = 1;
+    Xoffset = (TOP_W - roomsizex * BASE_TILE * tm) * 0.5;
+    Yoffset = (TOP_H - roomsizey * BASE_TILE * tm) * 0.5;
+    map_resize(roomsizex, roomsizey);
+}
+
+static void settings_default(const char *group, const char *key, const char *value) {
+    if (!MF_read("settings", group, key)[0]) MF_store("settings", group, key, value);
+}
+
+static void settings_defaults(void) {
+    MF_setfile("settings", "settings.txt");
+    settings_default("settings", "music", "100");
+    settings_default("settings", "sound", "100");
+    settings_default("settings", "delay", "12");
+    settings_default("settings", "grid", "0");
+    settings_default("settings", "wobble", "0");
+    settings_default("settings", "contrast", "0");
+    settings_default("settings", "restartask", "0");
+    settings_default("settings", "zoom", "1");
+
+    /* button ids as reported by MF_gamepadprofilename(): 0=a 1=b 2=x 3=y 4=start 5=back 7=L 8=R.
+       These only drive the button icons the game draws; the real mapping is BTN_* */
+    settings_default("gamepad", "move", "dpad");
+    settings_default("gamepad", "idle", "0");
+    settings_default("gamepad", "undo", "1");
+    settings_default("gamepad", "undo2", "7");
+    settings_default("gamepad", "restart", "3");
+    settings_default("gamepad", "confirm", "0");
+    settings_default("gamepad", "pause", "4");
+    storage_flush();
+}
+
+void game_boot(void) {
+    int gd = MF_specialcreate("Generaldata");
+    int gd2 = MF_specialcreate("Generaldata2");
+    int sd = MF_specialcreate("Spritedata");
+    int ed = MF_specialcreate("Editor");
+    int ed2 = MF_specialcreate("Editor2");
+
+    /* tile map is handled by objects3ds.c; 33x18 is the default room size */
+    init(0, 33, 18, BASE_TILE, 0, 0, gd, gd2, sd, BOT_W, BOT_H);
+
+    snprintf(generaldata->strings[WORLD], USTRLEN, "baba");
+    snprintf(generaldata->strings[BUILD], USTRLEN, "n");       /* console profile of the original scripts */
+    snprintf(generaldata->strings[LANG], USTRLEN, "en");
+
+    MF_setfile("lang", "lang_en.txt");
+    MF_setfile("world", "Data/Worlds/baba/world_data.txt");
+    settings_defaults();
+
+    worldinit();
+    layout_level();
+    setupmenu(ed, ed2);
+    changemenu("main");
+}
+
+void slot_start(int slot) {
+    char file[16];
+    generaldata2->values[SAVESLOT] = slot;
+    snprintf(file, sizeof file, "%dba.ba", slot);
+    MF_setfile("save", file);
+
+    objects_clear_ui();
+    menu_init("ingame");
+    snprintf(editor->strings[MENU], USTRLEN, "ingame");
+
+    sl_free(&leveltree);
+    sl_free(&leveltree_id);
+    generaldata->strings[CURRLEVEL][0] = 0;
+    firstlevel();
+    level_load(generaldata->strings[CURRLEVEL]);
+}
+
+void game_to_main(void) {
+    storage_flush();
+    clearunits();
+    objects_clear_ui();
+    menu_init("intro");
+    changemenu("main");
+}
+
+/* --- turn resolution ---
+   In the original, the MMF event sheet ran these steps after command(); they are not in the Lua
+   scripts, so this order is a reconstruction (movement -> interactions -> level rules -> undo frame). */
+void MF_update(void) {
+    block(false);
+    fallblock(NULL);
+    levelblock();
+    code();
+    findplayer();
+    updateeffecthistory();
+    checkturnsound();
+    /* audio: play generaldata2->strings[TURNSOUND] / [REMOVALSOUND] here */
+    newundo();   /* closes this turn's undo frame; undo() replays undobuffer[2] */
+}
+
+void game_turn(int keyid) {
+    static const char *names[] = { "right", "up", "left", "down", "idle" };
+    if (VI(generaldata, IGNORE) == 1) return;
+
+    generaldata2->strings[TURNSOUND][0] = 0;
+    generaldata2->strings[REMOVALSOUND][0] = 0;
+    smallclear();
+
+    command(keyid, names[keyid], 1);   /* movecommand() + MF_update() */
+    objects_gc();
+
+    if (host_won) {
+        host_won = false;
+        const char *world = generaldata->strings[WORLD];
+        char level[USTRLEN], cp[USTRLEN];
+        snprintf(level, sizeof level, "%s", generaldata->strings[CURRLEVEL]);
+        snprintf(cp, sizeof cp, "%s", MF_read("level", "general", "customparent"));
+
+        if (atoi(MF_read("save", world, level)) < 3) {     /* first clear: +1 prize */
+            char grp[USTRLEN], v[16];
+            snprintf(grp, sizeof grp, "%s_prize", world);
+            snprintf(v, sizeof v, "%d", atoi(MF_read("save", grp, "total")) + 1);
+            MF_store("save", grp, "total", v);
+        }
+        MF_store("save", world, level, "3");
+
+        if (cp[0]) handlecustomparent(cp);
+        else uplevel();
+        storage_flush();
+        level_load(generaldata->strings[CURRLEVEL]);
+    }
+}
+
+void game_undo(void) {
+    if (VI(generaldata, IGNORE) == 1) return;
+    undo();
+    updatecode = 1;
+    code();
+    statusblock(NULL, true);
+    findplayer();
+    objects_gc();
+}
+
+void game_restart(bool force) {
+    if (!force && atoi(MF_read("settings", "settings", "restartask")) == 0) {
+        submenu("restartconfirm");
+        return;
+    }
+    level_load(generaldata->strings[CURRLEVEL]);
+}
+
+/* play time in seconds, as the original engine did (save group = world, key "time") */
+static void track_playtime(void) {
+    static int frames;
+    if (!in_game() || ++frames < 60) return;
+    frames = 0;
+    const char *world = generaldata->strings[WORLD];
+    char v[16];
+    snprintf(v, sizeof v, "%d", atoi(MF_read("save", world, "time")) + 1);
+    MF_store("save", world, "time", v);
+}
+
+int main(void) {
+    gfxInitDefault();
+    romfsInit();
+    mkdir("sdmc:/3ds", 0777);
+    mkdir(SAVE_DIR, 0777);
+    logfile = fopen(SAVE_DIR "/log.txt", "w");
+
+    storage_init();
+    render_init();
+    game_boot();
+
+    while (aptMainLoop()) {
+        hidScanInput();
+        input_update();
+        track_playtime();
+        objects_gc();
+        render_frame();
+    }
+
+    storage_flush();
+    render_exit();
+    if (logfile) fclose(logfile);
+    romfsExit();
+    gfxExit();
+    return 0;
+}
