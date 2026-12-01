@@ -73,6 +73,7 @@ void input_update(void) {
     touchPosition tp;
     hidTouchRead(&tp);
 
+    if (transition_active()) return;    /* level changing behind the blobs */
     if (in_game()) game_input(down, held, &tp);
     else menu3ds_update(down, held, &tp);
 }

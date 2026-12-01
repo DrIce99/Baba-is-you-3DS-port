@@ -79,6 +79,12 @@ void levelparticles_start(void);         /* level_load(): particles= of the .ld 
 void levelparticles_update(void);        /* once per frame during play */
 void levelparticles_draw(bool infront);  /* draw_level(): false below the objects, true above (snow) */
 
+/* transition3ds.c */
+void transition_level(const char *level);   /* blobs close, level_load(level), blobs open */
+bool transition_active(void);            /* input is ignored meanwhile */
+void transition_update(void);            /* once per frame */
+void transition_draw(void);              /* top screen, above everything */
+
 /* storage3ds.c */
 void storage_init(void);
 void storage_flush(void);

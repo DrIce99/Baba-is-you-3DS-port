@@ -202,7 +202,7 @@ void game_turn(int keyid) {
         babalog("DIAG levelconversion %s -> %s", playing, generaldata->strings[CURRLEVEL]);
         ensure_parent(playing, "levelconversion");
         storage_flush();
-        level_load(generaldata->strings[CURRLEVEL]);
+        transition_level(generaldata->strings[CURRLEVEL]);
         return;
     }
 
@@ -227,7 +227,7 @@ void game_turn(int keyid) {
 
         ensure_parent(level, "win");
         storage_flush();
-        level_load(generaldata->strings[CURRLEVEL]);
+        transition_level(generaldata->strings[CURRLEVEL]);
     }
 }
 
@@ -279,6 +279,7 @@ int main(void) {
         track_playtime();
         audio_update();
         map_anim_update();
+        transition_update();
         if (in_game()) {                 /* frozen while the pause menu is open */
             particles_effects();
             particles_update();

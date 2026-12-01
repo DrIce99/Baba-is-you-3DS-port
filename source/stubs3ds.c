@@ -18,7 +18,7 @@ void MF_hack_removecredit(const char *n) { (void)n; }
 void MF_hack_movecredit(const char *n, const char *a, const char *b, int d) { (void)n; (void)a; (void)b; (void)d; }
 
 /* flow handled by the engine in the original */
-void MF_loop(const char *n, int c) { (void)n; (void)c; }
+/* MF_loop(): transition3ds.c */
 /* MF_levelconversion(): main3ds.c */
 void MF_allisdone(void) {}
 void MF_intro(void) {}

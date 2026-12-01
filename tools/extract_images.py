@@ -4,8 +4,8 @@ into romfs/Data/Font and a few interface sprites into romfs/Data/UI.
 
 Assets.dat (Chowdren) starts with a table of u32 offsets, one per image. Each image is:
     i16 width, height, hotspot x, hotspot y, action x, action y
-    u32 decompressed size? (unused), u32 compressed size
-    LZ4 block -> width * height RGBA8 pixels, top row first.
+    u32 total size, then LZ4 blocks (each with its u32 compressed size, 64 KB of output at most)
+    -> width * height RGBA8 pixels, top row first.
 The glyphs are not contiguous (the images are interleaved with other objects), so the indices
 below were identified by looking at them. They are 8x24 white letters (7x13 visible, hotspot in
 the centre) plus five coloured 14x24 icons used by the save-slot labels.
@@ -75,6 +75,8 @@ LEVEL_PARTICLES = [
     [443, 515, 451], [1283, 557, 558], [668, 671, 670],
     [1577, 1582, 1578], [1629, 1633, 1634], [1068, 1066, 1069],
 ]
+# level transition (MMF objects Transition_blob / Transition_bigblob, dotransition() in effects.c)
+UI_IMAGES += [(234, 'transition_blob'), (572, 'transition_bigblob')]
 UI_IMAGES += [(k, f'levelparticle_{d}_{f}')
               for d, frames in enumerate(LEVEL_PARTICLES)
               for f, k in enumerate(frames)]
@@ -111,9 +113,18 @@ def lz4_block(src):
 
 
 def read_image(data, offsets, k):
+    # after the 12-byte header: u32 total size (from here), then LZ4 blocks of up to 64 KB of
+    # output, each preceded by its u32 compressed size (only big images have more than one)
     p = offsets[k]
-    w, h, _hx, _hy, _ax, _ay, _usize, csize = struct.unpack_from('<6h2I', data, p)
-    rgba = lz4_block(data[p + 20:p + 20 + csize])
+    w, h, _hx, _hy, _ax, _ay, total, size = struct.unpack_from('<6h2I', data, p)
+    end, q, rgba = p + 12 + total, p + 20, b''
+    while True:
+        rgba += lz4_block(data[q:q + size])
+        q += size
+        if q >= end or len(rgba) >= w * h * 4:
+            break
+        size = struct.unpack_from('<I', data, q)[0]
+        q += 4
     if len(rgba) != w * h * 4:
         raise ValueError(f'image {k}: {len(rgba)} bytes, expected {w * h * 4}')
     return w, h, rgba

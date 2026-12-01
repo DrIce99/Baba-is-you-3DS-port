@@ -278,7 +278,7 @@ bool map_enter(void) {
             snprintf(file, sizeof file, "%s", u->strings[U_LEVELFILE]);
             il_free(&here);
             sublevel(file, num, style);
-            level_load(file);
+            transition_level(file);
             return true;
         }
     }

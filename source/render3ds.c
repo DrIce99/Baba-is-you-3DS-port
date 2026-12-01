@@ -271,6 +271,16 @@ static void draw_level(void) {
 
     draw_background(ts, wobble);
 
+    /* settings "grid": lines between the tiles inside the border, in the edge colour (1,0),
+       under the objects (the setting existed in the menu but nothing drew it) */
+    if (atoi(MF_read("settings", "settings", "grid")) == 1) {
+        u32 gc = COL(1, 0);
+        float x0 = (float)Xoffset + ts, y0 = (float)Yoffset + ts;
+        float w = (roomsizex - 2) * ts, h = (roomsizey - 2) * ts;
+        for (int x = 1; x < roomsizex - 2; x++) C2D_DrawRectSolid(x0 + x * ts, y0, 0.12f, 1, h, gc);
+        for (int y = 1; y < roomsizey - 2; y++) C2D_DrawRectSolid(x0, y0 + y * ts, 0.12f, w, 1, gc);
+    }
+
     /* border / solid map tiles (colours.edge) */
     for (int y = 0; y < roomsizey; y++)
         for (int x = 0; x < roomsizex; x++)
@@ -473,6 +483,7 @@ void render_frame(void) {
     C2D_SceneBegin(top);
     if (in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) draw_level();
     else draw_ui(true);                       /* menus: top-screen elements (e.g. save slots) */
+    transition_draw();
 
     C2D_TargetClear(bot, COL(0, 4));
     C2D_SceneBegin(bot);

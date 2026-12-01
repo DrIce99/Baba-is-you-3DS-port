@@ -138,7 +138,7 @@ static void activate(const char *m, const char *f) {
         else if (streq(f, "settings")) submenu("settings");
         else if (streq(f, "return")) {
             closemenu();
-            if (leveltree.count > 1) { uplevel(); level_load(generaldata->strings[CURRLEVEL]); }
+            if (leveltree.count > 1) { uplevel(); transition_level(generaldata->strings[CURRLEVEL]); }
         } else if (streq(f, "returnmain")) game_to_main();
     } else if (streq(m, "settings")) {
         if (streq(f, "return")) closemenu();

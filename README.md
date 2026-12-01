@@ -468,8 +468,32 @@ All'avvio deve comparire:
   - [ ] Test su Azahar: formare `LEVEL IS RIGHT/UP/LEFT` (verificare il verso della rotazione e
     che i comandi restino coerenti), `LEVEL IS MOVE` (scorre di una casella per turno, allineato
     alla griglia), `LEVEL IS FALL` (cade fuori dallo schermo), `LEVEL IS YOU`, undo di ciascuno.
-- [ ] **Transizione** tra livelli (`dotransition`).
-- [ ] **Impostazione "grid"**: disegnare la griglia.
+- [x] **Transizione** tra livelli (`dotransition`).
+  - `source/transition3ds.c`. Nell'originale l'engine MMF chiudeva lo schermo con dei "blob"
+    scuri, cambiava livello mentre era coperto e lo riapriva; il Lua chiama `dotransition()` solo
+    nel finale. Disposizione presa da `dotransition()`: 36 blob piccoli in cerchio a 1,5× metà
+    schermo, 12 grandi a 1,8× più 4 negli angoli, tutti verso il centro (i piccoli con velocità
+    leggermente diverse), colore (1,0) della palette. Immagini dall'eseguibile (`Transition_blob`
+    → 234, cerchio 128 px; `Transition_bigblob` → 572, 320 px, ×1,15), estratte da
+    `tools/extract_images.py`. Tempi (24 tick per chiudere e 24 per aprire) e curva ricostruiti.
+  - `transition_level(livello)` sostituisce `level_load()` per entrare in un livello dalla mappa,
+    vincere, `LEVEL IS X` e "return to map"; il restart resta immediato. Durante la transizione
+    l'input è ignorato. Senza le immagini il cambio resta immediato.
+  - `MF_loop("transition")` (completamento di una mappa, stati 5/6 di `mapunlock()`, non ancora
+    collegati) avvia una transizione senza cambio di livello e imposta `TRANSITIONED = 1` a
+    schermo coperto, come si aspetta `map.c`. `MF_loop` è stato tolto da `stubs3ds.c`.
+  - **Formato di `Assets.dat` corretto**: dopo l'intestazione c'è `u32 dimensione totale` e poi
+    blocchi LZ4 da massimo 64 KB di uscita, ognuno preceduto dalla sua dimensione (il secondo u32
+    è la dimensione del primo blocco). Le immagini usate finora stavano in un blocco solo;
+    `tools/extract_images.py` ora legge tutti i blocchi (verificato su tutte le 1864 immagini).
+  - [ ] Test su Azahar: entrare in un livello, vincere, "return to map", `LEVEL IS X`; nessun
+    tasto deve avere effetto durante la transizione.
+- [x] **Impostazione "grid"**: disegnare la griglia.
+  - L'opzione era già nel menu impostazioni (`settings` → `grid`, predefinito 0) ma nessuno la
+    disegnava. `draw_level()`: linee di 1 px tra le caselle dell'interno (bordo escluso), nel
+    colore `edge` (1,0), sopra lo sfondo e sotto gli oggetti; ruota con il livello.
+  - [ ] Test su Azahar: attivare la griglia dalle impostazioni, controllare l'allineamento con
+    gli oggetti e la leggibilità (colore da confrontare con l'originale).
 - [ ] **Tooltip undo/restart** (`undotooltip`), mostrato dall'engine dopo che il giocatore muore.
 
 ## 5. Sequenze di intro e finale (P2)
