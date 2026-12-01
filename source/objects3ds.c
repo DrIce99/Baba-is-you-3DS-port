@@ -256,7 +256,25 @@ static void slide(HostObj *o) {
     }
 }
 
+/* DONE: blocks.c sets FLOAT = 2, a random EFFECTCOUNT (-10..10), DEAD, and removes the unit from
+   the lists without destroying the object; undo puts the same object back resetting angle,
+   VAL_A and VISUALLEVEL. So the MMF animated it with those values and then just hid it.
+   Reconstruction: VAL_A counts ticks, the object rises and spins (EFFECTCOUNT = speed) and fades
+   over DONE_TICKS; then it stays invisible (render3ds.c skips it), ready for an undo. */
+void done_update(void) {
+    for (int id = host_first(); id; id = host_next(id)) {
+        HostObj *o = host_obj(id);
+        Unit *u = &o->u;
+        if (VI(u, FLOAT) != 2 || !u->flags[DEAD] || u->values[VAL_A] >= DONE_TICKS) continue;
+        if (!o->placed) { o->px = (float)u->values[XPOS]; o->py = (float)u->values[YPOS]; o->placed = true; }
+        u->values[VAL_A] += 1;
+        o->py -= 0.03f;
+        u->angle += u->values[EFFECTCOUNT] * 0.4;
+    }
+}
+
 void positions_update(void) {
+    done_update();
     for (int i = 0; i < units.count; i++) {
         HostObj *o = host_obj(units.items[i]->fixed);
         if (o) slide(o);

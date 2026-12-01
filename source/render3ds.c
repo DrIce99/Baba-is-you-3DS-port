@@ -1,4 +1,5 @@
 #include <citro2d.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -220,10 +221,13 @@ static void draw_background(float ts, int wobble) {
     }
 }
 
+static int float_timer;                  /* bobbing of FLOAT objects */
+
 static void draw_level(void) {
     float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
     float scale = ts / 24.0f;                             /* Baba sprites are 24x24 */
     int wobble = sprites_wobble_frame();
+    if (in_game()) float_timer++;
 
     draw_background(ts, wobble);
 
@@ -252,6 +256,10 @@ static void draw_level(void) {
 
         if (streq(u->className, "level")) { draw_level_icon(u, x, y, ts, wobble); continue; }
 
+        /* FLOAT: poscorrect() leaves y to the engine, which kept these objects raised and bobbing
+           (reconstruction: 1/8 of a tile up, +-1/16 tile sine with a per-object phase) */
+        if (VI(u, FLOAT) == 1) y += ts * (-0.125f + 0.0625f * sinf(float_timer * 0.06f + u->fixed * 1.7f));
+
         const C2D_Image *img = sprite_for_unit(u, wobble);
         if (img) {
             sprites_draw(img, x + ts * 0.5f, y + ts * 0.5f, scale, COL(o->c1, o->c2), depth);
@@ -263,6 +271,22 @@ static void draw_level(void) {
         }
     }
     free(list);
+
+    /* DONE objects: out of the unit list, rising, spinning and fading (done_update) */
+    for (int id = host_first(); id; id = host_next(id)) {
+        HostObj *o = host_obj(id);
+        Unit *u = &o->u;
+        if (VI(u, FLOAT) != 2 || !u->flags[DEAD] || !o->placed || u->values[VAL_A] >= DONE_TICKS) continue;
+        const C2D_Image *img = sprite_for_unit(u, wobble);
+        if (!img) continue;
+        float k = 1.0f - (float)u->values[VAL_A] / DONE_TICKS;
+        u32 col = COL(o->c1, o->c2);
+        col = (col & 0x00FFFFFF) | ((u32)(((col >> 24) & 0xFF) * k) << 24);
+        C2D_ImageTint tint;
+        C2D_PlainImageTint(&tint, col, 1.0f);
+        C2D_DrawImageAtRotated(*img, Xoffset + (o->px + 0.5f) * ts, Yoffset + (o->py + 0.5f) * ts, 0.6f,
+                               (float)(u->angle * M_PI / 180), &tint, scale, scale);
+    }
 
     levelparticles_draw(true);                            /* snow */
     particles_draw();

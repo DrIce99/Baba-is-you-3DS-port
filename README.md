@@ -434,7 +434,20 @@ All'avvio deve comparire:
     (compaiono già nella posizione finale).
   - [ ] Test su Azahar: movimento, spinte in fila, FALL, TELE (anche il teletrasporto scorre: da
     confrontare con l'originale), undo (scorre all'indietro), cursore della mappa.
-- [ ] **Oggetti FLOAT**: piccolo spostamento verso l'alto/ondeggiamento.
+- [x] **Oggetti FLOAT**: piccolo spostamento verso l'alto/ondeggiamento.
+  - `poscorrect()` imposta la `y` solo degli oggetti con `FLOAT` = 0: per quelli con 1 la
+    lasciava all'engine, che li teneva sollevati e ondeggianti. In `draw_level()`: 1/8 di casella
+    più in alto e un'oscillazione di ±1/16 di casella, con una fase diversa per oggetto (valori
+    ricostruiti). Fermi durante la pausa.
+- [x] **Oggetti DONE** (trovato insieme a FLOAT): `FLOAT` = 2, `EFFECTCOUNT` a caso (−10..10) e
+      `DEAD`; l'oggetto esce dalle liste ma **non viene distrutto**, e l'undo rimette lo stesso
+      oggetto azzerando `angle`, `VAL_A` e `VISUALLEVEL`. Quindi l'engine lo animava con quei
+      valori e poi lo nascondeva soltanto. Prima non veniva più disegnato (spariva di colpo).
+  - `done_update()` in `objects3ds.c`: `VAL_A` conta i tick; sale di 0,03 caselle per tick, ruota
+    (velocità = `EFFECTCOUNT`) e svanisce in 60 tick (`DONE_TICKS`), poi resta invisibile pronto
+    per l'undo, che lo fa scorrere di nuovo al suo posto. Movimento ricostruito.
+  - [ ] Test su Azahar: un livello con FLOAT (oggetti sollevati che ondeggiano) e uno con DONE
+    (`X IS DONE` → l'oggetto sale ruotando e svanisce; undo → torna).
 - [ ] **Rotazione del livello** (`LEVEL IS UP/LEFT/RIGHT`, `MF_levelrotation`) e
       scorrimento (`LEVEL IS MOVE/FALL`, `MF_scrollroom`).
 - [ ] **Transizione** tra livelli (`dotransition`).

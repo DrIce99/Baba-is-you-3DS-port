@@ -92,7 +92,8 @@ HostObj *host_obj(int id);
 int  host_first(void);
 int  host_next(int id);
 void objects_gc(void);
-void positions_update(void);             /* once per frame during play: smooth movement */
+void positions_update(void);             /* once per frame during play: smooth movement, DONE */
+#define DONE_TICKS 60                    /* DONE objects rise and fade for this many ticks */
 void objects_clear_ui(void);
 void objects_clear_level(void);
 void map_resize(int w, int h);
