@@ -5,6 +5,12 @@ build/
 *.lst
 *.map
 
+# Converted game audio (game data: never commit, generate with tools/convert_audio.py)
+romfs/Data/Music/
+romfs/Data/Sounds/
+Assets.dat
+*.exe
+
 # Compiled binaries
 *.elf
 *.3dsx

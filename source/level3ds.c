@@ -480,6 +480,7 @@ bool level_load(const char *name_) {
     snprintf(path, sizeof path, "Data/Worlds/%s/%s.ld", world, name);
     MF_setfile("level", path);
     snprintf(generaldata->strings[LEVELNAME], USTRLEN, "%s", MF_read("level", "general", "name"));
+    audio_level_music(name);   /* same track as before: keeps playing */
     apply_changes();
     sprites_new_level();     /* frees the previous level's textures and loads this level's palette */
 

@@ -8,9 +8,16 @@ bool host_won, host_bonus, host_restart_req, host_end;
 char host_newclear[USTRLEN], host_mapclear[USTRLEN];
 bool show_rules = true;
 static FILE *logfile;
+static bool log_dirty;
 
 void host_log(const char *s) {
-    if (logfile) { fputs(s, logfile); fputc('\n', logfile); }
+    if (logfile) { fputs(s, logfile); fputc('\n', logfile); log_dirty = true; }
+}
+
+/* once per frame: without it the lines stayed in the buffer and were lost when the emulator
+   or the console was closed without going through the end of main() (log.txt stayed empty) */
+static void log_flush(void) {
+    if (log_dirty && logfile) { fflush(logfile); log_dirty = false; }
 }
 
 bool in_game(void) { return menu.count > 0 && streq(menu.data[0], "ingame"); }
@@ -75,6 +82,7 @@ void game_boot(void) {
     layout_level();
     setupmenu(ed, ed2);
     changemenu("main");
+    audio_music("menu");   /* title music: name assumed, silent if the file is missing */
 }
 
 void slot_start(int slot) {
@@ -112,6 +120,7 @@ void game_to_main(void) {
     objects_clear_ui();
     menu_init("intro");
     changemenu("main");
+    audio_music("menu");
 }
 
 /* --- turn resolution ---
@@ -163,6 +172,7 @@ void game_turn(int keyid) {
 
     command(keyid, names[keyid], 1);   /* movecommand() + MF_update() */
     objects_gc();
+    audio_turn_sounds();
 
     /* BONUS collected: counted once per level in <world>_bonus (key = level file, as the prize/clears
        groups use "total"). Saved immediately, so a later undo or restart doesn't take it back.
@@ -257,18 +267,22 @@ int main(void) {
 
     storage_init();
     render_init();
+    audio_init();
     game_boot();
 
     while (aptMainLoop()) {
         hidScanInput();
         input_update();
         track_playtime();
+        audio_update();
         map_anim_update();
         objects_gc();
         render_frame();
+        log_flush();
     }
 
     storage_flush();
+    audio_exit();
     render_exit();
     if (logfile) fclose(logfile);
     romfsExit();

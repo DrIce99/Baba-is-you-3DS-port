@@ -267,7 +267,12 @@ void render_frame(void) {
     C2D_TargetClear(bot, COL(0, 4));
     C2D_SceneBegin(bot);
     if (in_game()) draw_rules_and_touch();
-    else draw_ui(false);
+    else {
+        draw_ui(false);
+        const char *warn = audio_warning();
+        if (warn[0] && menu.count > 0 && streq(menu.data[0], "main"))
+            text(warn, BOT_W * 0.5f, BOT_H - 16, 0.42f, COL(2, 2), true);
+    }
 
     C3D_FrameEnd(0);
 }

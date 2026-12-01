@@ -61,6 +61,15 @@ void menu3ds_update(u32 down, u32 held, const touchPosition *tp);
 const char *menu3ds_selected(void);
 void touch_buttons_game(int *n, const char *const **labels);
 
+/* audio3ds.c */
+void audio_init(void);
+void audio_update(void);                 /* once per frame: volumes from the settings */
+void audio_exit(void);
+void audio_music(const char *name);      /* Data/Music/<name>.ogg, looping; "" stops */
+void audio_level_music(const char *level);   /* music= of the loaded .ld, with defaults */
+void audio_turn_sounds(void);            /* TURNSOUND / REMOVALSOUND chosen during the turn */
+const char *audio_warning(void);         /* why audio is off, "" if it works (shown on the main menu) */
+
 /* storage3ds.c */
 void storage_init(void);
 void storage_flush(void);

@@ -1,14 +1,6 @@
 #include "platform3ds.h"
 
-/* audio (to be wired to ndsp) */
-void MF_playsound(const char *n) { (void)n; }
-void MF_playsound_freq(const char *n, int f) { (void)n; (void)f; }
-void MF_playsound_full(const char *n, int a, int b, int f) { (void)n; (void)a; (void)b; (void)f; }
-void MF_playsound_musicvolume(const char *n, int v) { (void)n; (void)v; }
-void MF_stopsound(const char *n) { (void)n; }
-void MF_playmusic(const char *n, int a, int b, int c) { (void)n; (void)a; (void)b; (void)c; }
-void MF_channelvolume(int c, int v) { (void)c; (void)v; }
-void MF_musicstate(int s) { (void)s; }
+/* audio: audio3ds.c */
 
 /* effects and visuals */
 void MF_particles(const char *n, double x, double y, double c, int c1, int c2, int l, int z) { (void)n; (void)x; (void)y; (void)c; (void)c1; (void)c2; (void)l; (void)z; }

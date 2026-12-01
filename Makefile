@@ -73,6 +73,13 @@ CTRULIB		:=	$(DEVKITPRO)/libctru
 PORTLIBS	:=	$(DEVKITPRO)/portlibs/3ds
 LIBDIRS		:=	$(PORTLIBS) $(CTRULIB)
 
+# Music (OGG streaming) needs Tremor: dkp-pacman -S 3ds-libvorbisidec
+# Without it the game still builds and plays sound effects, with no music.
+ifneq ($(wildcard $(PORTLIBS)/lib/libvorbisidec.a),)
+CFLAGS	+=	-DHAVE_VORBIS
+LIBS	:=	-lvorbisidec -logg $(LIBS)
+endif
+
 
 #---------------------------------------------------------------------------------
 # no real need to edit anything past this point unless you need to add additional

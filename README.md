@@ -179,16 +179,114 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 
 ## 3. Audio (P2)
 
-- [ ] Inizializzare `ndsp` (richiede il dump del firmware DSP sulla console: `sdmc:/3ds/dspfirm.cdc`).
-- [ ] Formato: convertire i file di `Data/Music` e `Data/Sounds` con uno script Python
+Tutto il codice è in `source/audio3ds.c` (gli stub audio sono stati tolti da `stubs3ds.c`).
+**Nulla è ancora stato provato**: servono i file audio convertiti (vedi sotto).
+
+**Per attivare l'audio:**
+1. `dkp-pacman -S 3ds-libvorbisidec` (Tremor, per la musica). Il Makefile lo rileva da solo
+   (`-DHAVE_VORBIS`); senza, il gioco compila e suona solo gli effetti.
+2. Effetti: `python tools/extract_sounds.py <cartella del gioco>/Assets.dat --named-only`
+   (usa i nomi di `tools/sound_names.txt`; non serve ffmpeg).
+   Musica: funziona già copiando `Data/Music` in `romfs/Data/Music`; opzionale ma consigliato
+   per Old 3DS ridurla con ffmpeg: `python tools/convert_audio.py romfs/Data`.
+3. Serve `sdmc:/3ds/dspfirm.cdc`. Anche **Azahar lo richiede**: `ndspInit()` di libctru legge
+   comunque il file, anche se l'emulatore simula l'audio in HLE. Senza, il menu principale
+   mostra in basso "no sound: sdmc:/3ds/dspfirm.cdc is missing".
+   - **Ora (solo Azahar)**: in `%APPDATA%\Azahar\sdmc\3ds\dspfirm.cdc` c'è un **segnaposto finto**
+     (1 KB, un testo che lo dichiara finto + `DSP1` a 0x100, nessun codice Nintendo). L'HLE di
+     Azahar non esegue il firmware, quindi dovrebbe bastare. **Sulla console vera non funziona**:
+     non copiarlo mai sulla SD del 3DS.
+   - **Da fare su console vera** (quando si ha un 3DS con homebrew, es. Homebrew Launcher o
+     custom firmware):
+     1. scaricare `DSP1.3dsx` (o la versione `.cia`) dalla pagina releases del progetto DSP1
+        (zoogie/DSP1 su GitHub) e copiarlo in `sdmc:/3ds/`;
+     2. avviarlo dall'Homebrew Launcher: in pochi secondi crea `sdmc:/3ds/dspfirm.cdc`
+        (il firmware DSP della propria console) ed esce;
+     3. lasciare il file lì: il gioco lo trova da solo, non serve ricompilare;
+     4. (facoltativo) copiare lo stesso file in `%APPDATA%\Azahar\sdmc\3ds\dspfirm.cdc`,
+        sostituendo il segnaposto.
+     Non usare copie del firmware scaricate da Internet: va estratto dalla propria console.
+
+**Diagnosi con `log.txt`** (`sdmc:/3ds/babaisyou/log.txt`; su Azahar
+`%APPDATA%\Azahar\sdmc\3ds\babaisyou\log.txt`). Prima il log restava vuoto se il gioco veniva
+chiuso senza uscire dal menu (le righe restavano nel buffer); ora viene scritto a ogni fotogramma.
+All'avvio deve comparire:
+- `audio: ndsp ok, music enabled (Tremor)` → tutto pronto; poi `DIAG audio: music menu, …`;
+- `audio: ndspInit failed …` → manca `dspfirm.cdc` (o Azahar ha rifiutato il segnaposto);
+- `audio: ndsp ok, but built without Tremor …` → installare `3ds-libvorbisidec` e ricompilare
+  (il Makefile disattiva la musica in silenzio se la libreria non c'è);
+- `DIAG audio: music … not found` → file mancante in `romfs/Data/Music`;
+- nessuna riga `audio:` → l'eseguibile non è stato ricompilato con le modifiche audio.
+
+- [x] Inizializzare `ndsp` (richiede il dump del firmware DSP sulla console: `sdmc:/3ds/dspfirm.cdc`).
+  - `audio_init()`: se `ndspInit()` fallisce il gioco prosegue senza audio (riga nel log).
+- [x] Formato: convertire i file di `Data/Music` e `Data/Sounds` con uno script Python
       (PCM 16 bit per gli effetti, OGG con `3ds-libvorbisidec` per la musica),
       oppure tutto in PCM se lo spazio lo consente.
-- [ ] Effetti: suonare `TURNSOUND` e `REMOVALSOUND` di `generaldata2` a fine turno,
+  - `tools/convert_audio.py` (usa ffmpeg): effetti → `romfs/Data/Sounds/<nome>.pcm` (intestazione
+    `SND1` + PCM16 mono 22050 Hz); musica → `romfs/Data/Music/<nome>.ogg` (Vorbis mono 32 kHz,
+    qualità 2). Opzioni `--stereo-music`, `--music-rate`, `--music-quality`. Stampa le dimensioni
+    totali. Tutta la musica in PCM occuperebbe centinaia di MB, quindi la musica resta OGG.
+  - [ ] Eseguire lo script (serve ffmpeg). Se gli originali sono già in `romfs/Data/Music` e
+    `romfs/Data/Sounds`, passare `romfs/Data`: la musica viene sostituita sul posto, gli effetti
+    diventano `.pcm` accanto agli `.ogg` (poi gli `.ogg` di `Sounds` si possono cancellare).
+- [x] Effetti: suonare `TURNSOUND` e `REMOVALSOUND` di `generaldata2` a fine turno,
       e i suoni diretti (`MF_playsound`, `_freq`, `_full`).
-- [ ] Musica del livello/mappa (chiave da individuare nel `.ld` / `world_data.txt`),
+  - 15 canali `ndsp` a rotazione; suoni caricati alla prima richiesta e tenuti in cache.
+    `MF_playsound_freq(nome, f)` suona a `f / frequenza originale` della velocità: lo script
+    salva la frequenza originale nell'intestazione del `.pcm` (se manca: 48 kHz, quella dei file
+    del gioco); `MF_stopsound` ferma i canali con quel suono (es. `roll`).
+  - ✅ **Gli effetti sono dentro `Assets.dat`** (il gioco non ha `Data/Sounds`): 153 flussi Ogg
+    Vorbis stereo 48 kHz (16,5 MB, 335 s in tutto), ciascuno preceduto da `u32 tipo = 2, u32
+    dimensione`, elencati da una tabella di offset u32. `tools/extract_sounds.py` (solo Python, niente
+    ffmpeg) trova la tabella da solo e li scrive in `romfs/Data/Sounds/<nome>.ogg`. Verificato:
+    153 file completi e validi.
+  - ✅ Il gioco suona gli effetti direttamente dagli `.ogg`: `sound_load_ogg()` li decodifica con
+    Tremor al primo uso, in mono alla frequenza originale; cache di 8 MB con eliminazione dei meno
+    usati che non stanno suonando (decodificati tutti sarebbero ~32 MB). Il primo uso di un effetto
+    lungo (fino a 14 s) può causare un breve scatto.
+  - ✅ **Nomi ricavati disassemblando l'eseguibile** (Windows, Chowdren, PE 32 bit). Catena:
+    tabella di registrazione dei binding Lua (`0x577868`: `MF_playsound` → `0x4e6110`) → evento
+    compilato `0x4e16b0` (legge il nome, chiama `0x499b00` "play by name") → `get_sound_id`
+    `0x492460`: **hash perfetto gperf** (`0x4923c0`: `len + asso[s[13]] + asso[s[8]] + asso[s[4]] +
+    asso[s[3]] + asso[ultimo] + asso[s[0]]`, posizioni oltre la lunghezza saltate, tabella `asso` a
+    `0x6e8a40`) e switch hash → id. Le stringhe non esistono nel file perché gperf qui non le
+    confronta. 152 id validi (1–152) = indice del flusso in `Assets.dat` (confermato dalle durate:
+    `rule` 0,5 s, `roll` 3 s, `ending_rumble_quiet` 11,7 s; con `id-1` non tornano).
+  - ✅ `tools/sound_names.txt`: **86 nomi** (`<id> <nome>`), usati di default da `extract_sounds.py`.
+    Senza il confronto finale anche un nome inesistente può cadere su un id valido (~28%), quindi
+    sono tenuti solo i nomi che il gioco chiede e con uno schema coerente (famiglie su id
+    consecutivi e durate uguali, nessuna collisione): `pop1-5`, `plop1-4`, `move1-6`, `move_hi1-6`,
+    `tele1-4`, `lock1-4`, `burn1-6`, `done1-4`, `whoosh_quiet1-5`, `intro_flower_1-7`,
+    `pop/tele/lock/burn1-N_short`, più `rule`, `roll`, `gate`, `clear`, `bonus`, `winnery_fast`,
+    `themetune`, `dididi`, `doneall_c`, `whoooooosh(_loud)`, suoni di intro e finale.
+  - Scartati come falsi positivi: `move_hi*_short` (tutti sullo stesso id, un suono di 12 s),
+    `plop*_short`, `intro_flower_*_short`; `whoosh_alt1-5` e `move1-6_short` cadono sugli stessi
+    id e il primo di entrambe le famiglie non esiste: in questa versione dell'eseguibile c'è
+    `whoosh_quiet`, non `whoosh_alt`. `turn` non esiste. Questi nomi, se richiesti dal codice del
+    port, vengono solo registrati nel log.
+  - ✅ Estratti in `romfs/Data/Sounds` con `--named-only` (86 file, 8,6 MB, ignorati da git).
+    `Assets.dat` e l'eseguibile non servono più nel progetto.
+  - Un suono mancante viene registrato una volta sola nel log (`DIAG audio: sound … not found`).
+- [x] Musica del livello/mappa (chiave da individuare nel `.ld` / `world_data.txt`),
       `MF_playmusic`, `MF_musicstate` (musica attenuata quando non c'è nessun YOU).
-- [ ] Applicare i volumi delle impostazioni (`music`, `sound`).
+  - Chiave `music=` del `.ld` (burn, forest, stars, float, cave, garden, factory, ruin,
+    mountain, noise). 94 livelli non ce l'hanno: la mappa iniziale suona `map`, gli altri `baba`;
+    il menu principale `menu`. ✅ Confermato: `Data/Music` contiene esattamente questi 14 brani
+    (più `ending` per il finale).
+  - Gli originali sono OGG stereo 48 kHz a ~500 kbps (85 MB in tutto). Funzionano anche così,
+    ma su Old 3DS la decodifica è pesante: conviene convertirli (mono 32 kHz q2, circa 10 MB).
+    Lo script converte anche sul posto: `python tools/convert_audio.py romfs/Data`
+    (eseguirlo **una volta sola**, altrimenti ricomprime file già compressi).
+  - Streaming in un thread (Tremor, 3 buffer da 4096 campioni, riavvolge a fine brano); lo stesso
+    brano non riparte cambiando livello. `MF_musicstate(1)` abbassa la musica al 35%,
+    `MF_channelvolume(1, v)` regola il canale musica (usato dal finale).
+- [x] Applicare i volumi delle impostazioni (`music`, `sound`).
+  - Letti a ogni fotogramma da `audio_update()`, quindi gli slider hanno effetto subito.
 - [ ] Rimettere `Data/Music` e `Data/Sounds` nella romfs (ora esclusi per dimensione).
+  - Lo script li genera già convertiti in `romfs/Data/`; sono in `.gitignore` (dati del gioco).
+- [ ] Test: suoni di movimento/distruzione, musica che cambia tra mappa e aree, musica più bassa
+  senza YOU, slider del volume, prestazioni su Old 3DS (decodifica nel thread).
 
 ## 4. Grafica mancante (P2)
 
