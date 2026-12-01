@@ -221,8 +221,13 @@ const char *MF_getprofileID(const char *name) { (void)name; return ""; }
 const char *MF_keyid(int id) { (void)id; return ""; }
 
 /* ---- room ---- */
-void MF_scrollroom(double dx, double dy) { Xoffset += dx; Yoffset += dy; }
-void MF_setroomoffset(double x, double y) { Xoffset = x; Yoffset = y; }
+/* the Lua scrolls by `tilesize` (16): on the 3DS a tile is tilesize * TILEMULT pixels */
+void MF_scrollroom(double dx, double dy) {
+    double tm = spritedata->values[TILEMULT];
+    Xoffset += dx * tm;
+    Yoffset += dy * tm;
+}
+void MF_setroomoffset(double x, double y) { Xoffset = x; Yoffset = y; render_snap_view(); }
 void MF_win(void) {
     host_won = true;
     babalog("DIAG MF_win %s", generaldata->strings[CURRLEVEL]);   /* DIAG: remove when map flow is verified */

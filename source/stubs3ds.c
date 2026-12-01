@@ -6,7 +6,7 @@
 /* MF_particles(), MF_particle(): particles3ds.c */
 void MF_setbackcolour(void) {}
 void MF_animframe(int id, int f) { (void)id; (void)f; }
-void MF_levelrotation(int r) { (void)r; }
+/* MF_levelrotation(): render3ds.c */
 void MF_changesprite(int id, const char *s, bool r) { (void)id; (void)s; (void)r; }
 void MF_restoredefaults(int id, const char *s, bool r) { (void)id; (void)s; (void)r; }
 void MF_defaultsprite(int id, int a, int i, const char *k) { (void)id; (void)a; (void)i; (void)k; }

@@ -102,7 +102,8 @@ void map_resize(int w, int h);
 void render_init(void);
 void render_frame(void);
 void render_exit(void);
-void background_from_level(void);        /* level_load(): [images] of the .ld (main map island) */
+void background_from_level(void);
+void render_snap_view(void);             /* the level view jumps to Xoffset/Yoffset (no scrolling) */        /* level_load(): [images] of the .ld (main map island) */
 
 /* sprites3ds.c */
 void sprites_init(void);

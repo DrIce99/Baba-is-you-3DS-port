@@ -31,6 +31,7 @@ void layout_level(void) {
     Xoffset = (TOP_W - roomsizex * BASE_TILE * tm) * 0.5;
     Yoffset = (TOP_H - roomsizey * BASE_TILE * tm) * 0.5;
     map_resize(roomsizex, roomsizey);
+    render_snap_view();
 }
 
 static void settings_default(const char *group, const char *key, const char *value) {

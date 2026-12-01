@@ -448,8 +448,26 @@ All'avvio deve comparire:
     per l'undo, che lo fa scorrere di nuovo al suo posto. Movimento ricostruito.
   - [ ] Test su Azahar: un livello con FLOAT (oggetti sollevati che ondeggiano) e uno con DONE
     (`X IS DONE` → l'oggetto sale ruotando e svanisce; undo → torna).
-- [ ] **Rotazione del livello** (`LEVEL IS UP/LEFT/RIGHT`, `MF_levelrotation`) e
+- [x] **Rotazione del livello** (`LEVEL IS UP/LEFT/RIGHT`, `MF_levelrotation`) e
       scorrimento (`LEVEL IS MOVE/FALL`, `MF_scrollroom`).
+  - **Scorrimento**: il Lua sposta la stanza di `tilesize` (16) per casella, ma sul 3DS la casella
+    è `16 × TILEMULT` px: `MF_scrollroom()` ora applica la scala (prima il livello finiva tra due
+    caselle). La vista disegnata segue `Xoffset`/`Yoffset` con un'interpolazione (il livello
+    scorre o cade invece di saltare); quando l'offset è impostato direttamente (`layout_level()`,
+    `MF_setroomoffset()`, quindi anche l'undo) la vista salta subito (`render_snap_view()`).
+  - **Rotazione**: `MF_levelrotation()` (in `render3ds.c`, tolto da `stubs3ds.c`) imposta
+    `ROOMROTATION`, che nessuno impostava ma che `poscorrect()` e gli effetti leggono.
+    `draw_level()` disegna tutto (sfondo, oggetti, particelle, cursore) con la trasformazione di
+    vista di citro2d: rotazione attorno al centro della stanza; a 90°/270° la stanza viene
+    rimpicciolita per stare nei 400×240 dello schermo. Verso: il fondo del livello va a destra con
+    RIGHT, come calcola `poscorrect()`. Azzerata a ogni caricamento di livello (`startblock()` lo
+    fa solo se il nuovo livello ha regole LEVEL).
+  - Restano senza animazione: la rotazione è immediata (l'originale probabilmente ruotava in
+    modo graduale); il finale usa `MF_scrollroom` con differenze in pixel PC, ora scalate:
+    converge comunque, più lentamente.
+  - [ ] Test su Azahar: formare `LEVEL IS RIGHT/UP/LEFT` (verificare il verso della rotazione e
+    che i comandi restino coerenti), `LEVEL IS MOVE` (scorre di una casella per turno, allineato
+    alla griglia), `LEVEL IS FALL` (cade fuori dallo schermo), `LEVEL IS YOU`, undo di ciascuno.
 - [ ] **Transizione** tra livelli (`dotransition`).
 - [ ] **Impostazione "grid"**: disegnare la griglia.
 - [ ] **Tooltip undo/restart** (`undotooltip`), mostrato dall'engine dopo che il giocatore muore.

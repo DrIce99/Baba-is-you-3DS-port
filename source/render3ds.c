@@ -223,11 +223,51 @@ static void draw_background(float ts, int wobble) {
 
 static int float_timer;                  /* bobbing of FLOAT objects */
 
+/* ---- level view: scrolling and rotation ----
+   LEVEL IS MOVE/FALL/YOU... scroll the room (MF_scrollroom changes Xoffset/Yoffset): the drawn
+   view follows the logical offset smoothly. An offset set directly (level layout,
+   MF_setroomoffset, undo) is taken at once (render_snap_view).
+   LEVEL IS RIGHT/UP/LEFT: MF_levelrotation() sets ROOMROTATION (read by poscorrect() and the
+   effects) and the whole level is drawn rotated around the room centre; at 90/270 degrees the
+   room is shrunk to fit the 400x240 screen. Positive angle = the level's bottom turns towards
+   the right (as poscorrect() computes positions). */
+static float view_x, view_y;
+static bool view_snap = true;
+
+void render_snap_view(void) { view_snap = true; }
+
+void MF_levelrotation(int r) { generaldata2->values[ROOMROTATION] = ((r % 360) + 360) % 360; }
+
+static void level_view_begin(float ts) {
+    if (view_snap) { view_x = (float)Xoffset; view_y = (float)Yoffset; view_snap = false; }
+    else if (in_game()) {
+        view_x += ((float)Xoffset - view_x) * 0.35f;
+        view_y += ((float)Yoffset - view_y) * 0.35f;
+        if (fabsf((float)Xoffset - view_x) < 0.5f) view_x = (float)Xoffset;
+        if (fabsf((float)Yoffset - view_y) < 0.5f) view_y = (float)Yoffset;
+    }
+    C2D_ViewReset();
+    C2D_ViewTranslate(view_x - (float)Xoffset, view_y - (float)Yoffset);
+
+    int rot = VI(generaldata2, ROOMROTATION);
+    if (rot != 0) {
+        float w = roomsizex * ts, h = roomsizey * ts;
+        float cx = (float)Xoffset + w * 0.5f, cy = (float)Yoffset + h * 0.5f;
+        float f = 1;
+        if (rot == 90 || rot == 270) f = fminf(1.0f, fminf(TOP_H / w, TOP_W / h));
+        C2D_ViewTranslate(cx, cy);
+        C2D_ViewRotateDegrees((float)-rot);
+        C2D_ViewScale(f, f);
+        C2D_ViewTranslate(-cx, -cy);
+    }
+}
+
 static void draw_level(void) {
     float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
     float scale = ts / 24.0f;                             /* Baba sprites are 24x24 */
     int wobble = sprites_wobble_frame();
     if (in_game()) float_timer++;
+    level_view_begin(ts);
 
     draw_background(ts, wobble);
 
@@ -328,6 +368,7 @@ static void draw_level(void) {
         draw_cursor(Xoffset + cx * ts, Yoffset + cy * ts, ts, wobble);
     }
     il_free(&cur);
+    C2D_ViewReset();
 }
 
 /* draws s centred in the game font, wrapped on spaces at `width` characters; returns the y after

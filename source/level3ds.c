@@ -469,6 +469,7 @@ bool level_load(const char *name_) {
     clear();
     objects_clear_level();
     particles_clear();
+    MF_levelrotation(0);     /* startblock() resets it only when the new level has LEVEL rules */
     snprintf(generaldata->strings[CURRLEVEL], USTRLEN, "%s", name);
     generaldata2->values[UNLOCK] = 0;        /* an unlock animation never survives a level change */
     generaldata2->values[UNLOCKTIMER] = 0;
