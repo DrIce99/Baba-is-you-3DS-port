@@ -91,6 +91,7 @@ void clearunits(void) {
     hiddenmap_clear();
     levelconversions_clear();
 
+    undo_reset();   /* Lua: undobuffer = {} — otherwise undo replays frames of the previous level */
     newundo();
     MF_print("clearunits");
     restoredefaults();

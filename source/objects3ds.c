@@ -223,7 +223,10 @@ const char *MF_keyid(int id) { (void)id; return ""; }
 /* ---- room ---- */
 void MF_scrollroom(double dx, double dy) { Xoffset += dx; Yoffset += dy; }
 void MF_setroomoffset(double x, double y) { Xoffset = x; Yoffset = y; }
-void MF_win(void) { host_won = true; }
+void MF_win(void) {
+    host_won = true;
+    babalog("DIAG MF_win %s", generaldata->strings[CURRLEVEL]);   /* DIAG: remove when map flow is verified */
+}
 void MF_bonus(void) { host_bonus = true; }
 void MF_restart(void) { host_restart_req = true; }
 void MF_end(int a, int b) { (void)a; (void)b; host_end = true; }

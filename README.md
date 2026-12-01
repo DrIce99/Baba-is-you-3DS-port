@@ -13,11 +13,24 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 - [ ] **Sblocco della mappa**: dopo le correzioni (`UNITNAME = "path"` e `LEVELFILE` sui
       sentieri, ordine `openlevels()` → `revealpaths()`), verificare con uno slot nuovo che
       vincere il livello 0 apra il sentiero verso il livello 1.
+  - ✅ *Verificato in simulazione* (port Python di `openlevels`/`hiddendata`/`unlocklevels`
+    su `106level.ld`): vincendo `0level` si aprono i sentieri (11,16) e (11,15) e diventa
+    accessibile `1level` (11,14); vincendo anche `1level` si aprono `189level` e `3level`.
+  - [ ] Manca solo la conferma su Azahar/console.
 - [ ] **Bandiera che non dà la vittoria al secondo ingresso**: verificare dopo
-      `objects_clear_level()`. Se persiste, controllare `log.txt`:
-  - compare `MF_win` ma non `level_load 106level` → problema nel ritorno alla mappa;
-  - non compare `MF_win` → problema nella rilevazione in `block()`.
-- [ ] Togliere i log di diagnostica (`MF_win`, `level_load`) quando tutto funziona.
+      `objects_clear_level()`.
+  - ✅ Trovato e corretto un probabile responsabile: `clearunits()` non svuotava il buffer
+    di undo (in Lua `undobuffer = {}`; `undo_reset()` esisteva ma non veniva mai chiamata).
+    Entrando in un livello, l'undo poteva riapplicare righe del livello o della mappa
+    precedenti, ricreando o spostando oggetti.
+  - ✅ Aggiunti i log di diagnostica (prima mancavano nel codice), tutti con prefisso `DIAG`.
+  - [ ] Ricompilare e testare (entrare, uscire, rientrare e vincere; provare anche con undo
+    a inizio livello). Se persiste, controllare `log.txt`:
+    - compare `DIAG MF_win` ma non `DIAG level_load 106level` → problema nel ritorno alla mappa;
+    - compare `DIAG win blocked: ... float X vs Y` → YOU e bandiera hanno `FLOAT` diversi;
+    - non compare nessuno dei due → la regola WIN non viene trovata (`findfeature`/`findtype` in `block()`).
+- [ ] Togliere i log di diagnostica (cercare `DIAG` in `blocks.c`, `level3ds.c`,
+      `objects3ds.c`) quando tutto funziona.
 - [ ] Verificare l'ordine delle operazioni di fine turno in `MF_update()` (ricostruito,
       non presente negli script originali): `block` → `fallblock` → `levelblock` → `code` →
       `findplayer` → `newundo`. Testare livelli con FALL, MORE, MAKE, TELE, conversioni.

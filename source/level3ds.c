@@ -311,6 +311,7 @@ bool level_load(const char *name_) {
     snprintf(name, sizeof name, "%s", name_ ? name_ : "");
     if (!name[0]) return false;
     const char *world = generaldata->strings[WORLD];
+    babalog("DIAG level_load %s (tree depth %d)", name, leveltree.count);   /* DIAG: remove when map flow is verified */
 
     LevelData lv;
     if (!read_l(world, name, &lv)) {

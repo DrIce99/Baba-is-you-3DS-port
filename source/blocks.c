@@ -533,13 +533,17 @@ void block(bool small) {
                 if (streq(win.items[a].name, "empty")) continue;
                 IntList flag = {0};
                 findtype(win.items[a].name, win.items[a].conds, x, y, 0, &flag);
-                for (int c = 0; c < flag.count; c++)
+                for (int c = 0; c < flag.count; c++) {
                     if (floating(flag.data[c], u->fixed)) {
                         double pmult = checkeffecthistory("win", NULL, NULL);
                         MF_particles("win", x, y, 10 * pmult, 2, 4, 1, 1);
                         MF_win();
                         break;
                     }
+                    /* DIAG: remove when map flow is verified */
+                    babalog("DIAG win blocked: %s on %s at %d,%d, float %d vs %d", u->strings[UNITNAME],
+                            win.items[a].name, x, y, VI(u, FLOAT), VI(MF_getunit(flag.data[c]), FLOAT));
+                }
                 il_free(&flag);
             }
         ml_free(&win);
