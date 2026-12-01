@@ -180,7 +180,8 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 ## 3. Audio (P2)
 
 Tutto il codice è in `source/audio3ds.c` (gli stub audio sono stati tolti da `stubs3ds.c`).
-**Nulla è ancora stato provato**: servono i file audio convertiti (vedi sotto).
+✅ **Verificato su Azahar**: musica ed effetti si sentono (con il `dspfirm.cdc` segnaposto, vedi
+sotto). Restano da provare i singoli casi (ultima voce) e la console vera.
 
 **Per attivare l'audio:**
 1. `dkp-pacman -S 3ds-libvorbisidec` (Tremor, per la musica). Il Makefile lo rileva da solo
@@ -227,7 +228,7 @@ All'avvio deve comparire:
     `SND1` + PCM16 mono 22050 Hz); musica → `romfs/Data/Music/<nome>.ogg` (Vorbis mono 32 kHz,
     qualità 2). Opzioni `--stereo-music`, `--music-rate`, `--music-quality`. Stampa le dimensioni
     totali. Tutta la musica in PCM occuperebbe centinaia di MB, quindi la musica resta OGG.
-  - [ ] Eseguire lo script (serve ffmpeg). Se gli originali sono già in `romfs/Data/Music` e
+  - [ ] Eseguire lo script (serve ffmpeg, non installato: `winget install ffmpeg`). Se gli originali sono già in `romfs/Data/Music` e
     `romfs/Data/Sounds`, passare `romfs/Data`: la musica viene sostituita sul posto, gli effetti
     diventano `.pcm` accanto agli `.ogg` (poi gli `.ogg` di `Sounds` si possono cancellare).
 - [x] Effetti: suonare `TURNSOUND` e `REMOVALSOUND` di `generaldata2` a fine turno,
@@ -283,15 +284,38 @@ All'avvio deve comparire:
     `MF_channelvolume(1, v)` regola il canale musica (usato dal finale).
 - [x] Applicare i volumi delle impostazioni (`music`, `sound`).
   - Letti a ogni fotogramma da `audio_update()`, quindi gli slider hanno effetto subito.
-- [ ] Rimettere `Data/Music` e `Data/Sounds` nella romfs (ora esclusi per dimensione).
-  - Lo script li genera già convertiti in `romfs/Data/`; sono in `.gitignore` (dati del gioco).
-- [ ] Test: suoni di movimento/distruzione, musica che cambia tra mappa e aree, musica più bassa
+- [x] Rimettere `Data/Music` e `Data/Sounds` nella romfs.
+  - Sono in `romfs/Data/` (musica originale, effetti estratti) e in `.gitignore` (dati del gioco).
+    Con la musica non convertita il `.3dsx` pesa circa 99 MB.
+- [ ] Test (audio di base ✅): suoni di movimento/distruzione, musica che cambia tra mappa e aree, musica più bassa
   senza YOU, slider del volume, prestazioni su Old 3DS (decodifica nel thread).
 
 ## 4. Grafica mancante (P2)
 
-- [ ] **Font originale**: usare le lettere-sprite del gioco al posto del font di sistema
+- [x] **Font originale**: usare le lettere-sprite del gioco al posto del font di sistema
       (rimuovere poi `ui_glyph()`). Verificare in `Data/Sprites` come si chiamano le lettere.
+  - Il font non è in `Data/Sprites` (lì ci sono solo le parole-lettera `text_a`…, senza j k p q y
+    z né cifre): è l'oggetto MMF `Letter`, dentro **`Assets.dat`**. Formato trovato: tabella di
+    1864 offset u32 a `3728` (subito prima di quella dei suoni), ogni immagine = `i16 w, h,
+    hotspot x/y, action x/y`, `u32`, `u32 dimensione compressa` + blocco **LZ4** → RGBA8.
+  - `python tools/extract_font.py <cartella del gioco>/Assets.dat` → `romfs/Data/Font/<hex>.spr`
+    (61 glifi, `41.spr` = `A`; stesso formato `.spr` degli sprite; cartella in `.gitignore`).
+    I glifi non sono contigui nel file: gli indici sono stati riconosciuti a vista e sono nella
+    tabella `GLYPHS` dello script.
+  - Glifi 8×24 (visibili 7×13, hotspot al centro), solo maiuscole (le minuscole usano gli stessi),
+    cifre, `. , : ? ! ' - _ & ( ) / + < >`, `Ä Ö Ë Æ Š`. `sprite_glyph()` in `sprites3ds.c`
+    li carica una volta sola (fuori dalla cache dei livelli).
+  - Le icone delle etichette degli slot sono glifi dello stesso font (14×24, colorati):
+    `£` orologio (tempo), `@` fiore rosa (premi), `¤` albero giallo (mappe completate),
+    `{` bandiera (gioco finito), `}` Baba (tutto completato). [ ] Le ultime tre sono dedotte:
+    confrontare con lo slot di un salvataggio completo nel gioco PC.
+  - `render3ds.c`: `font_text()` / `font_char()` (avanzamento 10 px come `writetext()`, scala
+    intera); usati per gli oggetti `Letter` dei menu e per il pannello in basso durante il gioco
+    (nome del livello, regole, didascalia della galleria, pulsanti touch). `ui_glyph()` rimossa.
+    Un carattere senza glifo (`"`, `#`, `%`…) usa ancora il font di sistema.
+  - Restano col font di sistema: numeri/lettere sulle icone della mappa (troppo piccoli: il gioco
+    usa immagini apposite, `00`…`75` sono anch'esse in `Assets.dat`) e l'avviso audio.
+  - [ ] Test su Azahar: menu principale, slot con le icone, pausa, nome del livello sulla mappa.
 - [ ] **Icone dei pulsanti nei tutorial** (`createcontrolicon`, oggetti `ControlIcon`):
       ora non vengono disegnate. Il font di sistema 3DS ha i glifi dei tasti
       (U+E000 = A, U+E001 = B, U+E002 = X, U+E003 = Y, U+E004 = L, U+E005 = R).

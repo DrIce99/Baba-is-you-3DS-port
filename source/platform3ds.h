@@ -97,6 +97,7 @@ void sprites_new_level(void);
 u32  sprites_colour(int c1, int c2);
 const C2D_Image *sprite_for_unit(const Unit *u, int wobble);
 const C2D_Image *sprite_named(const char *name, bool root);   /* "<name>.spr", e.g. default_1, icon_lake_1 */
+const C2D_Image *sprite_glyph(unsigned char c);               /* game font, Data/Font/<hex>.spr */
 int  sprites_wobble_frame(void);
 void sprites_draw(const C2D_Image *img, float cx, float cy, float scale, u32 colour, float depth);
 

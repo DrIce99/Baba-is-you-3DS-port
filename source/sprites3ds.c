@@ -151,6 +151,22 @@ const C2D_Image *sprite_named(const char *name, bool root) {
     return s == MISSING ? NULL : &s->img;
 }
 
+/* Game font: Data/Font/<hex>.spr, extracted from Assets.dat by tools/extract_font.py.
+   Kept apart from the level cache (never freed): 61 small glyphs. Uppercase only, as in the
+   original: lowercase uses the same glyphs. NULL if the character has no glyph. */
+const C2D_Image *sprite_glyph(unsigned char c) {
+    static SpriteTex *glyphs[256];
+    static bool tried[256];
+    if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
+    if (!tried[c]) {
+        char path[64];
+        snprintf(path, sizeof path, ROMFS_DIR "Data/Font/%02x.spr", c);
+        glyphs[c] = spr_load(path);
+        tried[c] = true;
+    }
+    return glyphs[c] ? &glyphs[c]->img : NULL;
+}
+
 static void free_sprite(void *p) {
     SpriteTex *s = p;
     if (!s || s == MISSING) return;

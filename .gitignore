@@ -8,6 +8,8 @@ build/
 # Converted game audio (game data: never commit, generate with tools/convert_audio.py)
 romfs/Data/Music/
 romfs/Data/Sounds/
+# game font, generated from Assets.dat with tools/extract_font.py
+romfs/Data/Font/
 Assets.dat
 *.exe
 
@@ -16,3 +18,6 @@ Assets.dat
 *.3dsx
 *.smdh
 *.cia
+
+# Python
+__pycache__/

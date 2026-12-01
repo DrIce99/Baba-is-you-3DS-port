@@ -16,6 +16,27 @@ static void text(const char *s, float x, float y, float scale, u32 col, bool cen
     C2D_DrawText(&t, C2D_WithColor | (center ? C2D_AlignCenter : 0), x, y, 0.5f, scale, scale, col);
 }
 
+/* Game font (sprite_glyph): 8x24 glyphs, 7x13 visible, centred on the hotspot. FONT_ADV is the
+   advance of writetext() (letterw = 10). A character without a glyph (e.g. '"', '#', UTF-8) uses
+   the system font, so text is never lost. */
+#define FONT_ADV 10.0f
+
+static void font_char(unsigned char c, float cx, float cy, float scale, u32 col) {
+    if (c == ' ') return;
+    const C2D_Image *g = sprite_glyph(c);
+    if (g) { sprites_draw(g, cx, cy, scale, col, 0.5f); return; }
+    if (c >= 0x80) return;                                  /* lone byte: not valid UTF-8 */
+    char s[2] = { (char)c, 0 };
+    text(s, cx, cy - 8 * scale, 0.5f * scale, col, true);
+}
+
+/* draws s with its top at y (like text()); scale 1 = pixel perfect, keep it an integer */
+static void font_text(const char *s, float x, float y, float scale, u32 col, bool center) {
+    float adv = FONT_ADV * scale;
+    if (center) x -= strlen(s) * adv * 0.5f;
+    for (; *s; s++, x += adv) font_char((unsigned char)*s, x + adv * 0.5f, y + 6 * scale, scale, col);
+}
+
 void render_init(void) {
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
@@ -152,8 +173,9 @@ static void draw_level(void) {
     il_free(&cur);
 }
 
-/* draws s centred, wrapped on spaces at `width` characters; returns the y after the last line */
-static float text_wrapped(const char *s, float y, float scale, u32 col, int width, float lineh) {
+/* draws s centred in the game font, wrapped on spaces at `width` characters; returns the y after
+   the last line */
+static float text_wrapped(const char *s, float y, u32 col, int width, float lineh) {
     char line[USTRLEN];
     const char *p = s;
     while (*p) {
@@ -164,7 +186,7 @@ static float text_wrapped(const char *s, float y, float scale, u32 col, int widt
             if (n == 0) n = width;                         /* one long word: hard cut */
         }
         snprintf(line, sizeof line, "%.*s", n, p);
-        text(line, BOT_W * 0.5f, y, scale, col, true);
+        font_text(line, BOT_W * 0.5f, y, 1, col, true);
         y += lineh;
         p += n;
         while (*p == ' ') p++;
@@ -178,16 +200,16 @@ static void draw_rules_and_touch(void) {
     /* map: level under the cursor */
     char lid[USTRLEN], lname[USTRLEN];
     if (map_cursor_info(lid, sizeof lid, lname, sizeof lname)) {
-        if (lid[0]) { text(lid, BOT_W * 0.5f, y, 0.5f, COL(0, 1), true); y += 14; }
-        y = text_wrapped(lname, y, 0.75f, COL(0, 3), 26, 22) + 6;
+        if (lid[0]) { font_text(lid, BOT_W * 0.5f, y, 1, COL(0, 1), true); y += 16; }
+        y = text_wrapped(lname, y, COL(0, 3), 30, 16) + 6;
     }
 
     /* gallery: caption of the selected artwork, above the touch buttons */
     const char *art = art_text();
-    float rules_end = BOT_H - 52;
+    float rules_end = BOT_H - 56;
     if (art[0]) {
-        text_wrapped(art, BOT_H - 40 - 3 * 14 - 4, 0.5f, COL(0, 3), 44, 14);
-        rules_end -= 3 * 14 + 4;
+        text_wrapped(art, BOT_H - 40 - 3 * 16 - 4, COL(0, 3), 30, 16);
+        rules_end -= 3 * 16 + 4;
     }
 
     if (show_rules) {
@@ -195,8 +217,8 @@ static void draw_rules_and_touch(void) {
             Rule *r = visualfeatures.items[i];
             char line[STRLEN * 3];
             snprintf(line, sizeof line, "%s %s %s", r->base.target, r->base.verb, r->base.effect);
-            text(line, 8, y, 0.5f, COL(0, 3), false);
-            y += 14;
+            font_text(line, 8, y, 1, COL(0, 3), false);
+            y += 16;
         }
     }
     int n;
@@ -205,20 +227,7 @@ static void draw_rules_and_touch(void) {
     for (int i = 0; i < n; i++) {
         float x = 6 + i * 104;
         C2D_DrawRectSolid(x, BOT_H - 40, 0.5f, 100, 36, COL(3, 2));
-        text(labels[i], x + 50, BOT_H - 32, 0.55f, COL(0, 3), true);
-    }
-}
-
-/* Glyphs that the original game font redraws as icons, mapped to symbols the 3DS
-   system font has (UTF-8). */
-static const char *ui_glyph(const char *s) {
-    switch ((unsigned char)s[0]) {
-    case 0xA3: return "";                 /* clock icon (time): the "h:mm" is enough */
-    case '@':  return "\xE2\x98\x85";     /* star: prizes */
-    case 0xA4: return "\xE2\x97\x86";     /* diamond: cleared maps */
-    case '{':  return "\xE2\x98\x86";     /* hollow star: game finished */
-    case '}':  return "\xE2\x97\x8E";     /* double circle: everything done */
-    default:   return s;
+        font_text(labels[i], x + 50, BOT_H - 29, 1, COL(0, 3), true);
     }
 }
 
@@ -249,8 +258,9 @@ static void draw_ui(bool top_screen) {
                 x += b->x;
                 y += b->y;
             }
-            const char *g = ui_glyph(u->strings[1]);
-            if (g[0]) text(g, x, y - 7, 0.5f, COL(o->c1, o->c2), false);
+            /* game font: the glyph's hotspot (its centre) is the letter position, as in the MMF.
+               The icons of the slot labels (£ @ ¤ { }) are glyphs of the same font. */
+            font_char((unsigned char)u->strings[1][0], x, y, 1, COL(o->c1, o->c2));
         }
     }
 }
