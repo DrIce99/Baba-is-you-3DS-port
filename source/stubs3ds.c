@@ -3,8 +3,7 @@
 /* audio: audio3ds.c */
 
 /* effects and visuals */
-void MF_particles(const char *n, double x, double y, double c, int c1, int c2, int l, int z) { (void)n; (void)x; (void)y; (void)c; (void)c1; (void)c2; (void)l; (void)z; }
-int  MF_particle(const char *n, double x, double y, int c1, int c2, int l) { (void)n; (void)x; (void)y; (void)c1; (void)c2; (void)l; return 0; }
+/* MF_particles(), MF_particle(): particles3ds.c */
 void MF_setbackcolour(void) {}
 void MF_animframe(int id, int f) { (void)id; (void)f; }
 void MF_levelrotation(int r) { (void)r; }

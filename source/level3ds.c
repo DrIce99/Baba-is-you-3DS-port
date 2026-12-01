@@ -468,6 +468,7 @@ bool level_load(const char *name_) {
     clearunits();
     clear();
     objects_clear_level();
+    particles_clear();
     snprintf(generaldata->strings[CURRLEVEL], USTRLEN, "%s", name);
     generaldata2->values[UNLOCK] = 0;        /* an unlock animation never survives a level change */
     generaldata2->values[UNLOCKTIMER] = 0;

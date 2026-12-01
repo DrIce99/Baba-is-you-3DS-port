@@ -44,10 +44,34 @@ GLYPHS = {
     1830: '}',      # Baba: everything done (assumed)
 }
 
-# image index -> interface sprite (the three wobble frames are 3 separate images)
-UI_IMAGES = {
-    593: 'blocked_1', 603: 'blocked_2', 606: 'blocked_3',    # red cross on words of a blocked rule
+# (image index, interface sprite name); the three wobble frames are 3 separate images
+UI_IMAGES = [
+    (593, 'blocked_1'), (603, 'blocked_2'), (606, 'blocked_3'),   # red cross on a blocked rule
+]
+
+# Particle objects "effect_<name>": image indices of each animation, read from the object
+# constructors in the executable (name string -> constructor -> image loads 0x474680 -> frame
+# tables). Animation 0 loops while the particle lives, animation 1 plays once at the end
+# (MMF animations 11/12). For smoke and hot, 0 and 1 are two alternative one-shot variants.
+# Speeds are in particles3ds.c. Written as UI/effect_<name>_<anim>_<frame>.spr.
+EFFECTS = {
+    'destroy': [[103, 491, 525, 550]],
+    'eat':     [[453, 456, 457, 458, 573]],
+    'bling':   [[1297, 1299, 1300, 1298, 1301, 1293]],
+    'smoke':   [[701, 702, 703, 704, 705, 706, 402, 778], [15, 23, 25, 27, 30, 37, 402, 778]],
+    'hot':     [[532, 548, 799, 800, 801], [791, 793, 799, 800, 801]],
+    'glow':    [[298, 570, 575], [576, 580]],
+    'win':     [[1304, 1305, 1306], [103, 491, 525, 1308]],
+    'bonus':   [[1302, 1303, 1292, 1303], [1303, 1292, 1296]],
+    'unlock':  [[4, 978, 1265, 1277], [1292, 1296]],
+    'wonder':  [[1468, 1469, 1470], [1468, 1472, 1471, 1473]],
+    'tear':    [[802, 804, 805], [804, 1307, 1309, 1310, 1311]],
+    'sleep':   [[1280, 1279, 1281], [1283, 1286, 1285]],
 }
+UI_IMAGES += [(k, f'effect_{name}_{a}_{f}')
+              for name, anims in EFFECTS.items()
+              for a, frames in enumerate(anims)
+              for f, k in enumerate(frames)]
 
 
 def lz4_block(src):
@@ -127,7 +151,7 @@ def main():
         w, h, rgba = read_image(data, offsets, k)
         with open(os.path.join(fontdir, f'{ord(ch):02x}.spr'), 'wb') as f:
             f.write(make_spr(w, h, rgba))
-    for k, name in UI_IMAGES.items():
+    for k, name in UI_IMAGES:
         w, h, rgba = read_image(data, offsets, k)
         with open(os.path.join(uidir, name + '.spr'), 'wb') as f:
             f.write(make_spr(w, h, rgba))

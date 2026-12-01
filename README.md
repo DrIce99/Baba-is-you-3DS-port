@@ -346,8 +346,40 @@ All'avvio deve comparire:
     sola. Senza i file disegna una croce con due linee.
   - [ ] Test su Azahar: in un livello con NOT, formare `X IS NOT Y` mentre esiste `X IS Y`
     → croce rossa sulle tre parole di `X IS Y`; spezzare il NOT → la croce sparisce.
-- [ ] **Particelle** (`MF_particles`, `MF_particle`, `doparticles`): vittoria, distruzione,
+- [x] **Particelle** (`MF_particles`, `MF_particle`, `doparticles`): vittoria, distruzione,
       fumo, TELE, effetti WIN/BEST/HOT/SLEEP (`doeffect`).
+  - `source/particles3ds.c`. Gli script chiedono solo le particelle (`MF_particles(nome, x, y,
+    quantità, c1, c2, …)`, x/y in caselle); nell'originale erano oggetti MMF `effect_<nome>`.
+  - ✅ **Immagini e animazioni originali**, prese da `Assets.dat` e dall'eseguibile: le stringhe
+    `effect_*` → costruttore dell'oggetto (`mov [esi+0x5c], <nome>`) → caricamento immagini
+    (`call 0x474680` con l'indice, uguale agli indici di `Assets.dat`) → tabella animazioni
+    (`[esi+0x70]`: per ogni animazione velocità, ripetizioni, numero di fotogrammi). Tabella
+    `EFFECTS` in `tools/extract_images.py` → `romfs/Data/UI/effect_<nome>_<anim>_<n>.spr`
+    (87 immagini). 12 effetti: destroy, eat, bling, smoke, hot, glow, win, bonus, unlock, wonder,
+    tear, sleep (`effect_poof` esiste ma il Lua non lo usa).
+  - L'animazione 0 gira in ciclo, la 1 (MMF 11/12, "scomparsa") chiude la particella; smoke e hot
+    hanno invece due varianti alternative. Velocità come in MMF: percentuale di fotogramma per
+    tick (25 = un fotogramma ogni 4 tick).
+  - **Movimento ricostruito**: era negli eventi MMF, non nei dati. Esplosione verso l'esterno
+    (destroy/eat), deriva (glow/bling), salita (smoke/hot/win/unlock/bonus/sleep), caduta (tear),
+    fermo (wonder). Durata del ciclo di animazione 0 a caso (20–60 tick, stimata).
+  - Massimo 512 particelle (oltre vengono scartate), cancellate al cambio di livello, ferme
+    durante la pausa. Senza i file `.spr` viene disegnato un puntino.
+  - **Effetti continui**: `effects(timer)` (WIN, BEST, TELE, HOT, BONUS, WONDER, SAD, SLEEP, END)
+    non veniva mai chiamata; ora a ogni fotogramma (`particles_effects()`), saltando i fotogrammi
+    con `IGNORE` o `INEDITOR` attivi come faceva l'evento MMF (es. durante lo sblocco sulla mappa).
+  - `MF_particle()` (una particella, da `doeffect`) restituisce 0: l'id serviva solo all'effetto
+    "inwards" del finale per guidare la particella, e il Lua gestisce già lo 0.
+  - [ ] Test su Azahar: distruzione (DEFEAT/SINK/lava), vittoria sulla bandiera, sblocco sulla
+    mappa, scintille continue sulla bandiera (WIN), TELE, SLEEP/SAD se presenti; fluidità su
+    livelli con molte particelle.
+- [x] **Oggetti animati** (trovato insieme alle particelle): `animate()` non veniva mai chiamata,
+      quindi gli oggetti con tiling 3/4 (es. `bubble`, `bat`) restavano sul primo fotogramma.
+  - Dall'eseguibile: non è a tempo. L'evento di fine turno chiama `newundo` e poi `animate`,
+    quello di undo chiama `undo`, `doupdate`, `smallclear`, `setunitmap` e poi `animate`. Ora
+    `game_turn()` e `game_undo()` la chiamano dopo il turno / l'undo (un fotogramma per mossa).
+  - [ ] Test su Azahar: un livello con oggetti animati; i fotogrammi avanzano a ogni mossa,
+    anche se il giocatore resta fermo (A = attendi); con SLEEP si fermano.
 - [ ] **Particelle del livello** (`levelparticles`: neve, bolle, nuvole…).
 - [ ] **Sfondi** (`[images]` nel `.ld`, `MF_loadbackimage`).
 - [ ] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
@@ -434,7 +466,7 @@ All'avvio deve comparire:
 | `MF_intro`, `MF_allisdone`, `MF_end` | parziale | vedi sezione 5 |
 | `MF_setart`, `MF_gateeffect` | stub | galleria, effetto cancelli |
 | `MF_changesprite`, `MF_restoredefaults`, `MF_defaultsprite` | stub | gli sprite cambiati funzionano già via cache; servono per le icone |
-| `MF_particles`, `MF_particle` | stub | vedi sezione 4 |
+| `MF_particles`, `MF_particle` | ✅ `particles3ds.c` | immagini originali, movimento ricostruito (sezione 4) |
 | `MF_levelrotation`, `MF_scrollroom` | parziale | vedi sezione 4 |
 | `MF_playsound*`, `MF_playmusic`, `MF_channelvolume` | stub | vedi sezione 3 |
 | `MF_filelist`, `MF_dirlist`, `MF_sublayer` | stub | solo editor / livelli custom |

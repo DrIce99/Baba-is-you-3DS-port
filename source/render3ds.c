@@ -212,6 +212,8 @@ static void draw_level(void) {
     }
     free(list);
 
+    particles_draw();
+
     /* blocked rules: red cross on each word of a rule cancelled by "never" (ruleblockeffect(),
        rebuilt by every code()). Position of the word when the rules were last parsed. */
     for (int id = host_first(); id; id = host_next(id)) {

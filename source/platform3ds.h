@@ -70,6 +70,12 @@ void audio_level_music(const char *level);   /* music= of the loaded .ld, with d
 void audio_turn_sounds(void);            /* TURNSOUND / REMOVALSOUND chosen during the turn */
 const char *audio_warning(void);         /* why audio is off, "" if it works (shown on the main menu) */
 
+/* particles3ds.c */
+void particles_clear(void);              /* level change */
+void particles_update(void);             /* once per frame during play */
+void particles_effects(void);            /* once per frame during play: effects() of WIN, HOT, SLEEP... */
+void particles_draw(void);               /* in draw_level(), above the objects */
+
 /* storage3ds.c */
 void storage_init(void);
 void storage_flush(void);

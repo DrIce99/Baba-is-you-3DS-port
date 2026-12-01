@@ -171,6 +171,7 @@ void game_turn(int keyid) {
     smallclear();
 
     command(keyid, names[keyid], 1);   /* movecommand() + MF_update() */
+    animate();   /* next frame of animated objects (tiling 2-4): the MMF called it after newundo() */
     objects_gc();
     audio_turn_sounds();
 
@@ -236,6 +237,7 @@ void game_undo(void) {
     code();
     statusblock(NULL, true);
     findplayer();
+    animate();   /* as after a move: the MMF undo event ended with animate() too */
     objects_gc();
 }
 
@@ -276,6 +278,10 @@ int main(void) {
         track_playtime();
         audio_update();
         map_anim_update();
+        if (in_game()) {                 /* frozen while the pause menu is open */
+            particles_effects();
+            particles_update();
+        }
         objects_gc();
         render_frame();
         log_flush();
