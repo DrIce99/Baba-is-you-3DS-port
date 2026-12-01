@@ -749,6 +749,7 @@ bool findfears(int unitid, int *dir);
 void conversion(bool dolevels);
 void convert(const char *stuff, const MatchList *mats, bool dolevels);
 void dolevelconversions(void);
+void levelconversion_check(void);   /* LEVEL IS X, once per turn (see convert.c) */
 void doconvert_unit(int unitid, const char *mat2, int ingameid, int baseingameid);  /* style "convert" */
 void doconvert_empty(const char *mat2, int i, int j);                              /* style "emptyconvert" */
 void handleconvertedlevels(const char *level, const StrList *mats);

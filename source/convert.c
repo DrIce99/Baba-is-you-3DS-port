@@ -175,6 +175,32 @@ void convert(const char *mat1, const MatchList *mats, bool dolevels) {
 }
 
 /* ---------------- level conversions ---------------- */
+/* LEVEL IS X: convert() only collects it when called with dolevels = true, but the only call
+   in this port is movecommand() -> conversion(false), and the original caller of conversion(true)
+   is not in the scripts. Calling conversion(true) again would redo the unit conversions
+   (X IS ALL would create duplicates), so only the "level" rules are collected here, as convert()
+   does in its level branch. Called by MF_update() once per turn. */
+void levelconversion_check(void) {
+    if (VI(editor, LEVELTYPE) == 1) return;   /* maps: no icon on a parent to convert */
+    RuleList *lv = sm_get(&featureindex, "level");
+    if (!lv) return;
+
+    bool any = false;
+    for (int i = 0; i < lv->count; i++) {
+        Rule *r = lv->items[i];
+        if (!streq(r->base.target, "level") || !streq(r->base.verb, "is")) continue;
+        const char *e = r->base.effect;
+        const char *mat = NULL;
+        if (streq(e, "text")) mat = "text_level";
+        else if (!streq(e, "level") && !streq(e, "group") && !streq(e, "all") && !streq(e, "empty") &&
+                 sm_get(&unitreference, e))
+            mat = e;
+        if (!mat) continue;
+        levelconversions_add(mat, &r->conds);
+        any = true;
+    }
+    if (any) dolevelconversions();
+}
 void dolevelconversions(void) {
     if (features.count > 0 && VI(generaldata, WINTIMER) == 0) {
         StrList levelmats = {0};

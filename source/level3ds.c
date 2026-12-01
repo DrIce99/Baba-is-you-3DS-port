@@ -212,11 +212,12 @@ static void place_cursor(void) {
     int sx = atoi(xs), sy = atoi(ys);
     if (sx < 0 || sy < 0) return;                    /* -1: level without a cursor */
 
-    /* coming back from a level: start on its icon */
+    /* coming back from a level: start on its icon (or on the object it was converted into,
+       which keeps the level file) */
     const char *prev = generaldata2->strings[PREVIOUSLEVEL];
     for (int i = 0; prev[0] && i < units.count; i++) {
         Unit *u = units.items[i];
-        if (streq(u->className, "level") && streq(u->strings[U_LEVELFILE], prev)) {
+        if (streq(u->strings[U_LEVELFILE], prev)) {
             sx = VI(u, XPOS);
             sy = VI(u, YPOS);
         }
@@ -291,6 +292,30 @@ void MF_savepath(int id, int value) {
     snprintf(key, sizeof key, "%s,%d,%d", generaldata->strings[CURRLEVEL], VI(u, XPOS), VI(u, YPOS));
     snprintf(v, sizeof v, "%d", value);
     MF_store("save", generaldata->strings[WORLD], key, v);
+}
+
+/* ======================= level conversions (LEVEL IS X) ======================= */
+/* dolevelconversions() saves, for the parent map, "<world>_<map>_convert": converts = n and
+   keys 0..n-1 = "levelfile,mat1,mat2,...". The original MMF re-applied them every time the map
+   was loaded; handleconvertedlevels() turns that level's icon into the object(s). */
+static void apply_saved_conversions(const char *map) {
+    char grp[USTRLEN * 2], key[16];
+    snprintf(grp, sizeof grp, "%s_%s_convert", generaldata->strings[WORLD], map);
+    int n = atoi(MF_read("save", grp, "converts"));
+
+    for (int i = 0; i < n; i++) {
+        snprintf(key, sizeof key, "%d", i);
+        StrList parts = {0}, mats = {0};
+        MF_parsestring(MF_read("save", grp, key), &parts);
+        for (int k = 1; k < parts.count; k++)
+            if (parts.data[k][0]) sl_push(&mats, parts.data[k]);
+        if (parts.count > 0 && parts.data[0][0] && mats.count > 0) {
+            babalog("DIAG apply conversion %s -> %s (%d)", parts.data[0], mats.data[0], mats.count);
+            handleconvertedlevels(parts.data[0], &mats);
+        }
+        sl_free(&parts);
+        sl_free(&mats);
+    }
 }
 
 /* ======================= map unlock animations ======================= */
@@ -474,6 +499,7 @@ bool level_load(const char *name_) {
         newclear->values[COMPLETED] = 3;
     }
     revealpaths(0);          /* then: open paths become walkable tiles */
+    apply_saved_conversions(name);   /* LEVEL IS X done inside this map's levels */
     storage_flush();
     load_specials();
     place_cursor();

@@ -128,6 +128,26 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
     menu di pausa sale di 1 sola unità.
 - [ ] **Conversione dei livelli** (`LEVEL IS X`): `MF_levelconversion()` è uno stub;
       collegare `handleconvertedlevels()`.
+  - ✅ Prima `LEVEL IS X` non veniva nemmeno rilevato: `convert()` raccoglie le conversioni del
+    livello solo con `conversion(true)`, ma l'unica chiamata è `conversion(false)` in
+    `movecommand()` (il chiamante originale di `conversion(true)` non è negli script). Aggiunta
+    `levelconversion_check()` (`convert.c`), chiamata da `MF_update()` dopo `code()`: raccoglie
+    solo le regole `LEVEL IS <oggetto>` / `LEVEL IS TEXT` (non ripete le conversioni delle unità,
+    che con `X IS ALL` creerebbero doppioni) e chiama `dolevelconversions()`. Non agisce sulle mappe.
+  - ✅ `MF_levelconversion()` ora segnala a `game_turn()` di tornare alla mappa genitore
+    (`dolevelconversions()` ha già salvato la conversione e chiamato `uplevel()`); ha priorità su
+    una vittoria nello stesso turno. Log `DIAG levelconversion`.
+  - ✅ `level_load()` riapplica a ogni caricamento della mappa le conversioni salvate in
+    `<mondo>_<mappa>_convert` con `handleconvertedlevels()` (log `DIAG apply conversion`); il
+    cursore riparte anche sull'oggetto in cui è stata convertita l'icona.
+  - ✅ Il bonus ora usa il livello in cui si gioca, salvato a inizio turno (una conversione
+    cambia `CURRLEVEL` durante il turno).
+  - [ ] Manca la transizione animata (`MF_loop("transition")`, stub): il ritorno alla mappa è immediato.
+  - [ ] Test su Azahar. Livelli che contengono la parola LEVEL (non tutti la usano per una
+    conversione): `303level` "just no", `265level` "living lands", `277level` "the box",
+    `245level` "fragile existence", `296level` "x is y 2", `261level` "cleaning service".
+    Formare `LEVEL IS <oggetto>` → si torna alla mappa e l'icona del livello è diventata
+    l'oggetto; uscire e rientrare nella mappa → la conversione resta.
 - [ ] **Icone dei livelli**: sostituire i quadrati con gli sprite indicati in `[icons]` del
       `.ld`, e gli stili di `VISUALSTYLE` (numeri, lettere, puntini, icona).
 - [ ] **Sprite del cursore** della mappa (ora è un contorno rosa).

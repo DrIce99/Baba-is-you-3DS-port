@@ -126,6 +126,7 @@ void MF_update(void) {
     block(true);
     levelblock();
     code();
+    levelconversion_check();   /* LEVEL IS X: saves the conversion and asks game_turn() to go up */
     findplayer();
     updateeffecthistory();
     checkturnsound();
@@ -133,9 +134,28 @@ void MF_update(void) {
     newundo();   /* closes this turn's undo frame; undo() replays undobuffer[2] */
 }
 
+/* MF_levelconversion(): "LEVEL IS X" formed. dolevelconversions() has already saved the conversion
+   and called uplevel(); the original MMF then moved to the parent map. Done in game_turn(). */
+static bool host_levelconvert;
+void MF_levelconversion(void) { host_levelconvert = true; }
+
+/* safety net: never leave the player in a level without a parent (empty level tree) */
+static void ensure_parent(const char *fromlevel, const char *why) {
+    if (generaldata->strings[CURRLEVEL][0]) return;
+    char start[USTRLEN];
+    snprintf(start, sizeof start, "%s", MF_read("world", "general", "start"));
+    babalog("DIAG %s: empty level tree, back to %s", why, start);
+    sublevel(start, 0, 0);
+    snprintf(generaldata2->strings[PREVIOUSLEVEL], USTRLEN, "%s", fromlevel);   /* cursor on that level */
+}
+
 void game_turn(int keyid) {
     static const char *names[] = { "right", "up", "left", "down", "idle" };
     if (VI(generaldata, IGNORE) == 1) return;
+
+    /* the level being played: a level conversion changes CURRLEVEL during the turn */
+    char playing[USTRLEN];
+    snprintf(playing, sizeof playing, "%s", generaldata->strings[CURRLEVEL]);
 
     generaldata2->strings[TURNSOUND][0] = 0;
     generaldata2->strings[REMOVALSOUND][0] = 0;
@@ -152,13 +172,26 @@ void game_turn(int keyid) {
         const char *world = generaldata->strings[WORLD];
         char grp[USTRLEN], v[16];
         snprintf(grp, sizeof grp, "%s_bonus", world);
-        if (atoi(MF_read("save", grp, generaldata->strings[CURRLEVEL])) != 1) {
-            MF_store("save", grp, generaldata->strings[CURRLEVEL], "1");
+        if (atoi(MF_read("save", grp, playing)) != 1) {
+            MF_store("save", grp, playing, "1");
             snprintf(v, sizeof v, "%d", atoi(MF_read("save", grp, "total")) + 1);
             MF_store("save", grp, "total", v);
             storage_flush();
-            babalog("DIAG bonus %s, total %s", generaldata->strings[CURRLEVEL], v);
+            babalog("DIAG bonus %s, total %s", playing, v);
         }
+    }
+
+    /* LEVEL IS X: back to the parent map, where the level's icon is converted
+       (apply_saved_conversions() in level_load). Takes priority over a win in the same turn:
+       CURRLEVEL is already the parent, so the win would be saved on the wrong level. */
+    if (host_levelconvert) {
+        host_levelconvert = false;
+        host_won = false;
+        babalog("DIAG levelconversion %s -> %s", playing, generaldata->strings[CURRLEVEL]);
+        ensure_parent(playing, "levelconversion");
+        storage_flush();
+        level_load(generaldata->strings[CURRLEVEL]);
+        return;
     }
 
     if (host_won) {
@@ -180,14 +213,7 @@ void game_turn(int keyid) {
         if (cp[0]) handlecustomparent(cp);
         else uplevel();
 
-        /* safety net: never leave the player stuck in a won level without a parent */
-        if (!generaldata->strings[CURRLEVEL][0]) {
-            char start[USTRLEN];
-            snprintf(start, sizeof start, "%s", MF_read("world", "general", "start"));
-            babalog("DIAG win: empty level tree, back to %s", start);
-            sublevel(start, 0, 0);
-            snprintf(generaldata2->strings[PREVIOUSLEVEL], USTRLEN, "%s", level);   /* cursor on the won level */
-        }
+        ensure_parent(level, "win");
         storage_flush();
         level_load(generaldata->strings[CURRLEVEL]);
     }

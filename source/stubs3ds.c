@@ -29,7 +29,7 @@ void MF_hack_movecredit(const char *n, const char *a, const char *b, int d) { (v
 
 /* flow handled by the engine in the original */
 void MF_loop(const char *n, int c) { (void)n; (void)c; }
-void MF_levelconversion(void) {}
+/* MF_levelconversion(): main3ds.c */
 void MF_allisdone(void) {}
 void MF_intro(void) {}
 void MF_debugmode(int on) { (void)on; }
