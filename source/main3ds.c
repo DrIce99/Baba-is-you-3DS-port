@@ -5,6 +5,7 @@
 #include "platform3ds.h"
 
 bool host_won, host_bonus, host_restart_req, host_end;
+char host_newclear[USTRLEN];
 bool show_rules = true;
 static FILE *logfile;
 
@@ -90,6 +91,17 @@ void slot_start(int slot) {
     sl_free(&leveltree_id);
     generaldata->strings[CURRLEVEL][0] = 0;
     firstlevel();
+
+    /* Continuing a slot (first level already cleared): firstlevel() sets CURRLEVEL to the start map
+       but, as in Lua, leaves the level tree empty, because the MMF restored it from the save.
+       Without a root, winning a level or "return to map" had no parent to go back to. */
+    if (leveltree.count == 0 && generaldata->strings[CURRLEVEL][0]) {
+        char start[USTRLEN], prev[USTRLEN];
+        snprintf(start, sizeof start, "%s", generaldata->strings[CURRLEVEL]);
+        snprintf(prev, sizeof prev, "%s", MF_read("save", generaldata->strings[WORLD], "Previous"));
+        sublevel(start, 0, 0);
+        snprintf(generaldata2->strings[PREVIOUSLEVEL], USTRLEN, "%s", prev);   /* cursor on the last level played */
+    }
     level_load(generaldata->strings[CURRLEVEL]);
 }
 
@@ -138,16 +150,26 @@ void game_turn(int keyid) {
         snprintf(level, sizeof level, "%s", generaldata->strings[CURRLEVEL]);
         snprintf(cp, sizeof cp, "%s", MF_read("level", "general", "customparent"));
 
-        if (atoi(MF_read("save", world, level)) < 3) {     /* first clear: +1 prize */
+        if (atoi(MF_read("save", world, level)) < 3) {     /* first clear: +1 prize, unlock animation */
             char grp[USTRLEN], v[16];
             snprintf(grp, sizeof grp, "%s_prize", world);
             snprintf(v, sizeof v, "%d", atoi(MF_read("save", grp, "total")) + 1);
             MF_store("save", grp, "total", v);
+            snprintf(host_newclear, sizeof host_newclear, "%s", level);
         }
         MF_store("save", world, level, "3");
 
         if (cp[0]) handlecustomparent(cp);
         else uplevel();
+
+        /* safety net: never leave the player stuck in a won level without a parent */
+        if (!generaldata->strings[CURRLEVEL][0]) {
+            char start[USTRLEN];
+            snprintf(start, sizeof start, "%s", MF_read("world", "general", "start"));
+            babalog("DIAG win: empty level tree, back to %s", start);
+            sublevel(start, 0, 0);
+            snprintf(generaldata2->strings[PREVIOUSLEVEL], USTRLEN, "%s", level);   /* cursor on the won level */
+        }
         storage_flush();
         level_load(generaldata->strings[CURRLEVEL]);
     }
@@ -197,6 +219,7 @@ int main(void) {
         hidScanInput();
         input_update();
         track_playtime();
+        map_anim_update();
         objects_gc();
         render_frame();
     }

@@ -43,13 +43,14 @@ static void game_input(u32 down, u32 held, const touchPosition *tp) {
     if (down & BTN_PAUSE) { submenu("pause"); return; }
     if (down & BTN_RULES) show_rules = !show_rules;
 
-    if (down & KEY_TOUCH) {
-        switch (touch_hit(tp)) {
-        case 0: game_undo(); return;
-        case 1: game_restart(false); return;
-        case 2: submenu("pause"); return;
-        }
-    }
+    int touched = (down & KEY_TOUCH) ? touch_hit(tp) : -1;
+    if (touched == 2) { submenu("pause"); return; }
+
+    /* map unlock / gate animation in progress: only the pause menu is allowed */
+    if (VI(generaldata, IGNORE) == 1) return;
+
+    if (touched == 0) { game_undo(); return; }
+    if (touched == 1) { game_restart(false); return; }
 
     if ((down & BTN_IDLE) && map_enter()) return;   /* A on a map enters the level */
     if (down & BTN_RESTART) { game_restart(false); return; }

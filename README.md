@@ -19,7 +19,16 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
   - [ ] Manca solo la conferma su Azahar/console.
 - [ ] **Bandiera che non dà la vittoria al secondo ingresso**: verificare dopo
       `objects_clear_level()`.
-  - ✅ Trovato e corretto un probabile responsabile: `clearunits()` non svuotava il buffer
+  - ✅ **Causa trovata** (segnalata anche come "return to map non funziona"): continuando uno
+    slot in cui il livello 0 è già vinto, `firstlevel()` imposta la mappa ma lascia vuoto
+    l'albero dei livelli (nel gioco originale lo ripristinava l'MMF dal salvataggio). Entrando
+    in un livello l'albero aveva profondità 1, quindi alla vittoria `uplevel()` restituiva un
+    livello vuoto e `level_load("")` falliva (si restava nel livello), e "return to map" era
+    disattivato. Ora `slot_start()` crea la radice con `sublevel(<start>)` e rimette il cursore
+    sull'ultimo livello giocato (`Previous` del salvataggio); in `game_turn()` c'è una rete di
+    sicurezza che riporta alla mappa iniziale se l'albero è vuoto (log `DIAG win: empty level tree`).
+    Limite: continuando, si riparte sempre dalla mappa radice, anche se si era in una sotto-mappa.
+  - ✅ Trovato e corretto anche un altro possibile responsabile: `clearunits()` non svuotava il buffer
     di undo (in Lua `undobuffer = {}`; `undo_reset()` esisteva ma non veniva mai chiamata).
     Entrando in un livello, l'undo poteva riapplicare righe del livello o della mappa
     precedenti, ricreando o spostando oggetti.
@@ -72,6 +81,23 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 - [ ] **Animazione di sblocco** al ritorno sulla mappa: collegare `unlockeffect()`,
       `mapunlock()` e `gateunlock()` (`map.c`) al ciclo principale, impostando
       `UNLOCK`/`UNLOCKTIMER` e bloccando l'input con `IGNORE` durante l'animazione.
+  - ✅ `unlockeffect()` e `gateunlock()` collegati con `map_anim_update()` (`level3ds.c`),
+    chiamata a ogni fotogramma dal ciclo principale:
+    - alla prima vittoria `game_turn()` salva il livello in `host_newclear`;
+    - `level_load()` della mappa esclude quel livello da `openlevels()`, salva soltanto i
+      dintorni (`unlocklevels(…, false, false)` + `hiddendata(…, false)`) e avvia `UNLOCK = 2`
+      con `IGNORE = 1`; i sentieri compaiono un passo alla volta (`revealpaths()` a ogni fotogramma);
+    - finita l'animazione, `getgates()` → `UNLOCK = 7` apre i cancelli il cui requisito è soddisfatto;
+    - con `IGNORE = 1` sono bloccati movimento, A, undo e restart (la pausa resta disponibile);
+      cambiare livello azzera sempre lo stato dell'animazione.
+  - ✅ Simulato su `106level`: vincendo `0level` lo stato finale è identico a prima
+    (sentieri (11,16) e (11,15), `1level` accessibile), ma rivelato in 3 passi.
+  - [ ] `mapunlock()` (stati 4–6, mappa completata → sblocchi su altre mappe) resta scollegata:
+    richiede `MAPCLEAR` (punto successivo) e `MF_loop("transition")` (stub).
+  - [ ] Per ora si vedono solo le caselle che compaiono: premio (`Prize`), `Victorytext`,
+    particelle, suoni e scossa (`SHAKE`) non vengono disegnati (sezioni 3 e 4).
+  - [ ] Test su Azahar: slot nuovo, vincere il livello 0 → sulla mappa l'input resta bloccato
+    ~1 s, poi i sentieri compaiono in sequenza e il livello 1 si apre.
 - [ ] **Contatore delle mappe completate** (`<mondo>_clears` → `total`): incrementarlo quando
       una mappa raggiunge il suo `unlockcount`. Alcuni cancelli lo richiedono.
 - [ ] **Bonus** (`MF_bonus` → `host_bonus`): salvare `<mondo>_bonus` → `total`.

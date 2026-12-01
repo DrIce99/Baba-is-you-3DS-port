@@ -293,6 +293,44 @@ void MF_savepath(int id, int value) {
     MF_store("save", generaldata->strings[WORLD], key, v);
 }
 
+/* ======================= map unlock animations ======================= */
+static bool gates_pending;   /* map just loaded: check gates once the unlock animation is over */
+
+/* The MMF frame loop called these every frame while generaldata2.UNLOCK was set:
+   2-3 unlockeffect (prize, hidden paths revealed step by step, neighbours opened),
+   7 gateunlock. 4-6 (mapunlock: map cleared, unlocks on other maps) need MAPCLEAR, which is
+   not set yet (see "contatore delle mappe completate"), and MF_loop("transition"). */
+void map_anim_update(void) {
+    if (!in_game() || VI(editor, LEVELTYPE) != 1) return;
+    int unlock = VI(generaldata2, UNLOCK);
+
+    if (unlock == 0) {
+        if (!gates_pending) return;
+        gates_pending = false;
+        getgates();                                   /* sets IGNORE = 1 */
+        if (gatelist.count > 0) {
+            generaldata2->values[UNLOCK] = 7;
+            generaldata2->values[UNLOCKTIMER] = 0;
+        } else {
+            generaldata->values[IGNORE] = 0;
+        }
+        return;
+    }
+
+    IntList c = {0};
+    MF_getmapcursor(&c);
+    int cursorid = c.count > 0 ? c.data[0] : 0;
+    il_free(&c);
+
+    if (unlock == 2 || unlock == 3) unlockeffect(generaldata2->fixed, cursorid);
+    else if (unlock == 7) gateunlock(generaldata2->fixed, cursorid);
+    else {                                            /* 4-6: not supported yet, don't lock input */
+        generaldata2->values[UNLOCK] = 0;
+        generaldata->values[IGNORE] = 0;
+    }
+    revealpaths(0);   /* paths revealed during this frame become visible, walkable tiles */
+}
+
 /* ======================= level_load ======================= */
 static void spawn_unit(const char *cls, int x, int y, int dir, int z) {
     int id = MF_emptycreate(cls, x, y);
@@ -327,6 +365,11 @@ bool level_load(const char *name_) {
     clear();
     objects_clear_level();
     snprintf(generaldata->strings[CURRLEVEL], USTRLEN, "%s", name);
+    generaldata2->values[UNLOCK] = 0;        /* an unlock animation never survives a level change */
+    generaldata2->values[UNLOCKTIMER] = 0;
+    generaldata2->values[MAPCLEAR] = 0;
+    generaldata->values[IGNORE] = 0;
+    gates_pending = false;
 
     /* 2. .ld: name and object changes (must come before units are created) */
     snprintf(path, sizeof path, "Data/Worlds/%s/%s.ld", world, name);
@@ -381,11 +424,41 @@ bool level_load(const char *name_) {
     }
 
     loadlevelcompletion();   /* COMPLETED from the save file (levels and paths) */
+
+    /* level cleared for the first time: its surroundings are saved here but revealed by the
+       animation (unlockeffect), so openlevels() must not see it as completed yet */
+    Unit *newclear = NULL;
+    if (host_newclear[0] && VI(editor, LEVELTYPE) == 1)
+        for (int i = 0; i < units.count; i++) {
+            Unit *u = units.items[i];
+            if (streq(u->className, "level") && streq(u->strings[U_LEVELFILE], host_newclear) && VI(u, COMPLETED) == 3)
+                newclear = u;
+        }
+    host_newclear[0] = 0;
+    if (newclear) newclear->values[COMPLETED] = 2;
+
     openlevels();            /* first: completed levels open paths and neighbouring levels */
+    if (newclear) {
+        int x = VI(newclear, XPOS), y = VI(newclear, YPOS);
+        unlocklevels(x, y, false, false);   /* save only, no reveal */
+        hiddendata(x, y, false);
+        newclear->values[COMPLETED] = 3;
+    }
     revealpaths(0);          /* then: open paths become walkable tiles */
     storage_flush();
     load_specials();
     place_cursor();
+
+    if (VI(editor, LEVELTYPE) == 1) gates_pending = true;   /* gates open after the unlock, if any */
+    if (newclear) {
+        hiddenmap_clear();
+        hiddenmap.active = true;
+        hiddenmap.startx = VI(newclear, XPOS);
+        hiddenmap.starty = VI(newclear, YPOS);
+        generaldata2->values[UNLOCK] = 2;
+        generaldata2->values[UNLOCKTIMER] = 0;
+        generaldata->values[IGNORE] = 1;   /* released by unlockeffect() (timer 70 / end) */
+    }
 
     /* 6. start: rules, start-of-level effects, first undo frame */
     updatecode = 1;

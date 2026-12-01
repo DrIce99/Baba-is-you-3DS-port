@@ -34,6 +34,7 @@ enum { K_RIGHT = 0, K_UP = 1, K_LEFT = 2, K_DOWN = 3, K_IDLE = 4, K_RESTART = 5,
 /* host state */
 extern bool host_won, host_bonus, host_restart_req, host_end;
 extern bool show_rules;
+extern char host_newclear[USTRLEN];      /* level cleared for the first time: the map plays its unlock */
 
 /* main3ds.c */
 void game_boot(void);
@@ -49,6 +50,7 @@ void host_log(const char *s);
 /* level3ds.c (pending: .l tile decoding) */
 bool level_load(const char *levelname);
 bool map_enter(void);                    /* A on a map: enter the level under the cursor */
+void map_anim_update(void);              /* once per frame: drives the map unlock / gate animations */
 
 /* input3ds.c / menu3ds.c */
 void input_update(void);
