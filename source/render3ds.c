@@ -253,7 +253,80 @@ static int float_timer;                  /* bobbing of FLOAT objects */
 static float view_x, view_y;
 static bool view_snap = true;
 
-void render_snap_view(void) { view_snap = true; }
+/* ---- zoom mode (R) ----
+   With large rooms the tiles drop to 8-12 px and the words become hard to read. R toggles a
+   zoomed view in which tiles are exactly 24 px (sprites 1:1, crisp) and the camera follows the
+   YOU objects (on maps the cursor), smoothly and clamped to the room. No effect when the tiles
+   are already >= 20 px, while the level is rotated, or during the intro / ending. The setting
+   "disable zooming" is about the PC window scaling and is not used here. */
+static bool zoom_on;
+static float cam_x, cam_y;               /* camera centre, level pixels at the fitted scale */
+static bool cam_snap = true;
+
+void zoom_toggle(void) { zoom_on = !zoom_on; cam_snap = true; }
+
+void render_snap_view(void) { view_snap = true; cam_snap = true; }
+
+/* centre of the YOU objects (or of the map cursor), in tiles; false if there is none */
+static bool zoom_target(float *tx, float *ty) {
+    float sx = 0, sy = 0;
+    int n = 0;
+    MatchList you = {0};
+    if (findfeature(NULL, "is", "you", &you))
+        for (int k = 0; k < you.count; k++) {
+            IntList all = {0};
+            findall(you.items[k].name, you.items[k].conds, &all);
+            for (int i = 0; i < all.count; i++) {
+                HostObj *o = host_obj(all.data[i]);
+                if (!o || !o->u.visible) continue;
+                sx += o->placed ? o->px : (float)o->u.values[XPOS];
+                sy += o->placed ? o->py : (float)o->u.values[YPOS];
+                n++;
+            }
+            il_free(&all);
+        }
+    ml_free(&you);
+    if (n == 0) {
+        IntList cur = {0};
+        MF_getmapcursor(&cur);
+        for (int i = 0; i < cur.count; i++) {
+            HostObj *o = host_obj(cur.data[i]);
+            if (!o || !o->u.visible) continue;
+            sx += o->placed ? o->px : (float)o->u.values[XPOS];
+            sy += o->placed ? o->py : (float)o->u.values[YPOS];
+            n++;
+        }
+        il_free(&cur);
+    }
+    if (n == 0) return false;
+    *tx = sx / n + 0.5f;
+    *ty = sy / n + 0.5f;
+    return true;
+}
+
+/* outermost part of the view: scale around the camera; returns the zoom factor (1 = off) */
+static float zoom_apply(float ts) {
+    if (!zoom_on || ts >= 20 || sequences_active() || VI(generaldata2, ROOMROTATION) != 0) return 1;
+    float z = 24.0f / ts;
+    float w = roomsizex * ts, h = roomsizey * ts;
+    float tx, ty;
+    if (zoom_target(&tx, &ty)) {
+        float px = (float)Xoffset + tx * ts, py = (float)Yoffset + ty * ts;
+        if (cam_snap) { cam_x = px; cam_y = py; cam_snap = false; }
+        else if (in_game()) { cam_x += (px - cam_x) * 0.2f; cam_y += (py - cam_y) * 0.2f; }
+    } else if (cam_snap) {
+        cam_x = (float)Xoffset + w * 0.5f; cam_y = (float)Yoffset + h * 0.5f; cam_snap = false;
+    }
+    /* keep the visible area inside the room (centred if the room is smaller than the view) */
+    float hw = TOP_W / (2 * z), hh = TOP_H / (2 * z);
+    float x0 = (float)Xoffset, y0 = (float)Yoffset;
+    float cx = w > 2 * hw ? fminf(fmaxf(cam_x, x0 + hw), x0 + w - hw) : x0 + w * 0.5f;
+    float cy = h > 2 * hh ? fminf(fmaxf(cam_y, y0 + hh), y0 + h - hh) : y0 + h * 0.5f;
+    C2D_ViewTranslate(TOP_W * 0.5f, TOP_H * 0.5f);
+    C2D_ViewScale(z, z);
+    C2D_ViewTranslate(-cx, -cy);
+    return z;
+}
 
 void MF_levelrotation(int r) { generaldata2->values[ROOMROTATION] = ((r % 360) + 360) % 360; }
 
@@ -266,6 +339,7 @@ static void level_view_begin(float ts) {
         if (fabsf((float)Yoffset - view_y) < 0.5f) view_y = (float)Yoffset;
     }
     C2D_ViewReset();
+    zoom_apply(ts);
     C2D_ViewTranslate(view_x - (float)Xoffset, view_y - (float)Yoffset);
 
     int rot = VI(generaldata2, ROOMROTATION);

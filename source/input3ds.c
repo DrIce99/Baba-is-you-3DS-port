@@ -42,6 +42,7 @@ static int touch_hit(const touchPosition *tp) {
 static void game_input(u32 down, u32 held, const touchPosition *tp) {
     if (down & BTN_PAUSE) { submenu("pause"); return; }
     if (down & BTN_RULES) show_rules = !show_rules;
+    if (down & BTN_ZOOM) zoom_toggle();
 
     int touched = (down & KEY_TOUCH) ? touch_hit(tp) : -1;
     if (touched == 2) { submenu("pause"); return; }

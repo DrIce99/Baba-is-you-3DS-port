@@ -25,6 +25,7 @@ enum { K_RIGHT = 0, K_UP = 1, K_LEFT = 2, K_DOWN = 3, K_IDLE = 4, K_RESTART = 5,
 #define BTN_RULES    (KEY_SELECT)
 #define BTN_CONFIRM  (KEY_A)
 #define BTN_BACK     (KEY_B)
+#define BTN_ZOOM     (KEY_R | KEY_ZR)     /* zoom mode on/off (render3ds.c) */
 
 #define DIR_RIGHT (KEY_DRIGHT | KEY_CPAD_RIGHT)
 #define DIR_UP    (KEY_DUP    | KEY_CPAD_UP)
@@ -123,6 +124,7 @@ void render_frame(void);
 void render_exit(void);
 void background_from_level(void);
 void render_snap_view(void);
+void zoom_toggle(void);                  /* zoom mode: 24 px tiles, camera on the YOU objects */
 void text_glyph(unsigned char c, float cx, float cy, u32 col);   /* game font, one character */
 void text_coded(const char *s, float cx, float y);               /* line with $c1,c2 colours */             /* the level view jumps to Xoffset/Yoffset (no scrolling) */        /* level_load(): [images] of the .ld (main map island) */
 

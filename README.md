@@ -614,9 +614,29 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
   - generare nello script di conversione versioni già ridotte (12 px, 8 px) con filtro
     "area" e scegliere quella più vicina;
   - oppure usare `GPU_LINEAR` solo quando la scala è < 1.
-- [ ] **Livelli grandi** (es. 35×20, 52×30): con 400 px le caselle scendono sotto i 10 px e le
+  - **Provato e scartato** (test su Azahar): mipmap calcolate al caricamento (media 2×2 pesata
+    sull'alpha). Con filtro lineare gli sprite erano sfocati e comparivano righe scure tra le
+    caselle dei muri (il filtro leggeva i pixel trasparenti attorno allo sprite); con filtro
+    "nearest" non cambiava nulla di visibile e i caricamenti erano un po' più lenti. Tolte del
+    tutto: si resta al campionamento "nearest" originale, che a giudizio della prova si vede
+    meglio. Se si riprova: solo versioni ridotte generate offline, e confronto su console vera
+    (Azahar ricampiona a risoluzione interna più alta).
+
+- [x] **Livelli grandi** (es. 35×20, 52×30): con 400 px le caselle scendono sotto i 10 px e le
       parole diventano illeggibili. Aggiungere una **modalità zoom** (L/R) con telecamera
       che segue gli oggetti YOU, rispettando l'impostazione "disable zooming".
+  - **R** (o ZR sul New 3DS) attiva/disattiva lo zoom durante il gioco (`BTN_ZOOM`,
+    `zoom_toggle()` in `render3ds.c`). Le caselle diventano esattamente 24 px (sprite 1:1,
+    nitidi): una stanza 33×18 va ×2 e se ne vedono ~16×10 caselle. La telecamera segue il centro
+    degli oggetti YOU (sulla mappa il cursore), con movimento morbido, senza uscire dalla stanza.
+    È la parte più esterna della trasformazione di vista: sfondo, oggetti, particelle, icone
+    dei tutorial seguono lo zoom; il suggerimento undo/restart no.
+  - Nessun effetto con caselle già ≥ 20 px (stanze piccole), con il livello ruotato
+    (`LEVEL IS UP/LEFT/RIGHT`) e durante intro e finale. Lo zoom resta attivo cambiando livello.
+  - L'impostazione "disable zooming" del gioco riguarda il ridimensionamento della finestra su
+    PC (predefinita 1 nel port): non viene usata per questa modalità, che è manuale.
+  - [ ] Test su Azahar: R in un livello normale e in uno grande (es. 35×20), muovere Baba
+    vicino ai bordi (la telecamera si ferma al bordo della stanza), più YOU distanti, mappa.
 - [ ] Valutare una **modalità a due schermi** per i livelli alti: righe superiori sullo
       schermo di sopra, inferiori su quello di sotto (sacrificando il pannello regole).
 - [ ] Bordo del livello: usare lo sprite del bordo invece del colore pieno.
