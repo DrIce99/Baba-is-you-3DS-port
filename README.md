@@ -10,15 +10,15 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 
 ## 1. Bug da verificare (P1)
 
-- [ ] **Sblocco della mappa**: dopo le correzioni (`UNITNAME = "path"` e `LEVELFILE` sui
+- [x] **Sblocco della mappa**: dopo le correzioni (`UNITNAME = "path"` e `LEVELFILE` sui
       sentieri, ordine `openlevels()` → `revealpaths()`), verificare con uno slot nuovo che
       vincere il livello 0 apra il sentiero verso il livello 1.
   - ✅ *Verificato in simulazione* (port Python di `openlevels`/`hiddendata`/`unlocklevels`
     su `106level.ld`): vincendo `0level` si aprono i sentieri (11,16) e (11,15) e diventa
     accessibile `1level` (11,14); vincendo anche `1level` si aprono `189level` e `3level`.
-  - [ ] Manca solo la conferma su Azahar/console.
-- [ ] **Bandiera che non dà la vittoria al secondo ingresso**: verificare dopo
-      `objects_clear_level()`.
+  - [x] Manca solo la conferma su Azahar/console.
+- [x] **Bandiera che non dà la vittoria al secondo ingresso**: verificare dopo
+      `objects_clear_level()`. *Confermato funzionante su Azahar (vittoria e "return to map").*
   - ✅ **Causa trovata** (segnalata anche come "return to map non funziona"): continuando uno
     slot in cui il livello 0 è già vinto, `firstlevel()` imposta la mappa ma lascia vuoto
     l'albero dei livelli (nel gioco originale lo ripristinava l'MMF dal salvataggio). Entrando
@@ -100,6 +100,21 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
     ~1 s, poi i sentieri compaiono in sequenza e il livello 1 si apre.
 - [ ] **Contatore delle mappe completate** (`<mondo>_clears` → `total`): incrementarlo quando
       una mappa raggiunge il suo `unlockcount`. Alcuni cancelli lo richiedono.
+  - ✅ `check_mapclear()` (`level3ds.c`), chiamata da `level_load()` per ogni mappa: se i livelli
+    completati sono ≥ `unlockcount` e la mappa non era già completata, salva la mappa con stato 3,
+    incrementa `<mondo>_clears` e imposta `MAPCLEAR` (log `DIAG map clear`). Corregge anche i
+    salvataggi che avevano già raggiunto la soglia.
+  - ✅ Prima lo stato 3 delle mappe non veniva mai salvato: **la progressione oltre le aree della
+    mappa principale era bloccata**. Simulato su `106level`: completare "the lake" (`177level`)
+    apre 7 sentieri, "solitary island" e i livelli 5 e 6; i cancelli di `106level` richiedono
+    3, 5 e 7 mappe completate.
+  - ✅ L'icona della mappa completata viene animata sulla mappa genitore al successivo
+    caricamento (`host_mapclear`, stessa animazione dei livelli). È un'approssimazione: nel gioco
+    originale `mapunlock()` portava subito sulla mappa genitore e poi indietro, con
+    `MF_loop("transition")` (stub). Anche la scritta "clear" (`Victorytext`) non viene disegnata.
+  - [ ] Test su Azahar: completare 8 livelli di "the lake", tornare alla mappa del lago
+    (log `DIAG map clear 177level`), poi alla mappa principale: i sentieri intorno all'icona
+    del lago devono comparire in sequenza.
 - [ ] **Bonus** (`MF_bonus` → `host_bonus`): salvare `<mondo>_bonus` → `total`.
 - [ ] **Conversione dei livelli** (`LEVEL IS X`): `MF_levelconversion()` è uno stub;
       collegare `handleconvertedlevels()`.

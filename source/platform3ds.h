@@ -35,6 +35,7 @@ enum { K_RIGHT = 0, K_UP = 1, K_LEFT = 2, K_DOWN = 3, K_IDLE = 4, K_RESTART = 5,
 extern bool host_won, host_bonus, host_restart_req, host_end;
 extern bool show_rules;
 extern char host_newclear[USTRLEN];      /* level cleared for the first time: the map plays its unlock */
+extern char host_mapclear[USTRLEN];      /* map cleared: its icon plays the unlock on the parent map */
 
 /* main3ds.c */
 void game_boot(void);

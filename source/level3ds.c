@@ -296,6 +296,30 @@ void MF_savepath(int id, int value) {
 /* ======================= map unlock animations ======================= */
 static bool gates_pending;   /* map just loaded: check gates once the unlock animation is over */
 
+/* A map is cleared when at least `unlockcount` of its levels are completed. The original did this
+   in the MMF (not in the Lua scripts): the map's own save status becomes 3, so its icon on the
+   parent map opens the paths around it, and <world>_clears counts it (some gates need it).
+   Also catches saves that already qualified before this existed. */
+static bool check_mapclear(const char *map) {
+    int need = atoi(MF_read("level", "general", "unlockcount"));
+    const char *world = generaldata->strings[WORLD];
+    if (VI(editor, LEVELTYPE) != 1 || need <= 0 || atoi(MF_read("save", world, map)) >= 3) return false;
+
+    int done = 0;
+    for (int i = 0; i < units.count; i++)
+        if (streq(units.items[i]->className, "level") && VI(units.items[i], COMPLETED) >= 3) done++;
+    if (done < need) return false;
+
+    char grp[USTRLEN], v[16];
+    MF_store("save", world, map, "3");
+    snprintf(grp, sizeof grp, "%s_clears", world);
+    snprintf(v, sizeof v, "%d", atoi(MF_read("save", grp, "total")) + 1);
+    MF_store("save", grp, "total", v);
+    snprintf(host_mapclear, sizeof host_mapclear, "%s", map);   /* animated on the parent map */
+    babalog("DIAG map clear %s (%d/%d levels), clears total %s", map, done, need, v);
+    return true;
+}
+
 /* The MMF frame loop called these every frame while generaldata2.UNLOCK was set:
    2-3 unlockeffect (prize, hidden paths revealed step by step, neighbours opened),
    7 gateunlock. 4-6 (mapunlock: map cleared, unlocks on other maps) need MAPCLEAR, which is
@@ -424,17 +448,22 @@ bool level_load(const char *name_) {
     }
 
     loadlevelcompletion();   /* COMPLETED from the save file (levels and paths) */
+    bool mapclear = check_mapclear(name);
 
-    /* level cleared for the first time: its surroundings are saved here but revealed by the
-       animation (unlockeffect), so openlevels() must not see it as completed yet */
+    /* level (or map icon) cleared for the first time: its surroundings are saved here but revealed
+       by the animation (unlockeffect), so openlevels() must not see it as completed yet */
     Unit *newclear = NULL;
-    if (host_newclear[0] && VI(editor, LEVELTYPE) == 1)
+    if (VI(editor, LEVELTYPE) == 1)
         for (int i = 0; i < units.count; i++) {
             Unit *u = units.items[i];
-            if (streq(u->className, "level") && streq(u->strings[U_LEVELFILE], host_newclear) && VI(u, COMPLETED) == 3)
-                newclear = u;
+            if (!streq(u->className, "level") || VI(u, COMPLETED) != 3) continue;
+            if (host_newclear[0] && streq(u->strings[U_LEVELFILE], host_newclear)) newclear = u;
+            else if (host_mapclear[0] && streq(u->strings[U_LEVELFILE], host_mapclear)) {
+                newclear = u;               /* the map cleared earlier, seen from its parent map */
+                host_mapclear[0] = 0;
+            }
         }
-    host_newclear[0] = 0;
+    host_newclear[0] = 0;   /* host_mapclear instead waits until the map with that icon is loaded */
     if (newclear) newclear->values[COMPLETED] = 2;
 
     openlevels();            /* first: completed levels open paths and neighbouring levels */
@@ -457,6 +486,7 @@ bool level_load(const char *name_) {
         hiddenmap.starty = VI(newclear, YPOS);
         generaldata2->values[UNLOCK] = 2;
         generaldata2->values[UNLOCKTIMER] = 0;
+        generaldata2->values[MAPCLEAR] = mapclear ? 1 : 0;   /* "clear" instead of "winnery" */
         generaldata->values[IGNORE] = 1;   /* released by unlockeffect() (timer 70 / end) */
     }
 

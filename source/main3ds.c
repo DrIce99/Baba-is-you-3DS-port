@@ -5,7 +5,7 @@
 #include "platform3ds.h"
 
 bool host_won, host_bonus, host_restart_req, host_end;
-char host_newclear[USTRLEN];
+char host_newclear[USTRLEN], host_mapclear[USTRLEN];
 bool show_rules = true;
 static FILE *logfile;
 
@@ -89,6 +89,7 @@ void slot_start(int slot) {
 
     sl_free(&leveltree);
     sl_free(&leveltree_id);
+    host_newclear[0] = host_mapclear[0] = 0;
     generaldata->strings[CURRLEVEL][0] = 0;
     firstlevel();
 
