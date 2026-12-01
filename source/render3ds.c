@@ -185,6 +185,8 @@ static void draw_level(void) {
             if (MF_maptile(x, y) != 255)
                 C2D_DrawRectSolid(Xoffset + x * ts, Yoffset + y * ts, 0.1f, ts, ts, COL(1, 0));
 
+    levelparticles_draw(false);                           /* behind the objects */
+
     /* units sorted by z layer: floor first, text and characters on top */
     Unit **list = malloc((size_t)(units.count > 0 ? units.count : 1) * sizeof *list);
     int n = 0;
@@ -212,6 +214,7 @@ static void draw_level(void) {
     }
     free(list);
 
+    levelparticles_draw(true);                            /* snow */
     particles_draw();
 
     /* blocked rules: red cross on each word of a rule cancelled by "never" (ruleblockeffect(),

@@ -560,6 +560,7 @@ bool level_load(const char *name_) {
     apply_saved_conversions(name);   /* LEVEL IS X done inside this map's levels */
     storage_flush();
     load_specials();
+    levelparticles_start();
     place_cursor();
 
     if (VI(editor, LEVELTYPE) == 1) gates_pending = true;   /* gates open after the unlock, if any */

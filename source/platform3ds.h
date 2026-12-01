@@ -75,6 +75,9 @@ void particles_clear(void);              /* level change */
 void particles_update(void);             /* once per frame during play */
 void particles_effects(void);            /* once per frame during play: effects() of WIN, HOT, SLEEP... */
 void particles_draw(void);               /* in draw_level(), above the objects */
+void levelparticles_start(void);         /* level_load(): particles= of the .ld (snow, bubbles...) */
+void levelparticles_update(void);        /* once per frame during play */
+void levelparticles_draw(bool infront);  /* draw_level(): false below the objects, true above (snow) */
 
 /* storage3ds.c */
 void storage_init(void);

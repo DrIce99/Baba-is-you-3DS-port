@@ -68,6 +68,16 @@ EFFECTS = {
     'tear':    [[802, 804, 805], [804, 1307, 1309, 1310, 1311]],
     'sleep':   [[1280, 1279, 1281], [1283, 1286, 1285]],
 }
+# Level particles (object "Level_particle", levelparticles() in effects.c): one 3-frame loop per
+# MMF direction, chosen by the particle type: 0 bubbles, 1 soot/sparks/dust/snow, 2 clouds,
+# 3 smoke, 4 (unused flower), 5 pollen. Written as UI/levelparticle_<dir>_<frame>.spr.
+LEVEL_PARTICLES = [
+    [443, 515, 451], [1283, 557, 558], [668, 671, 670],
+    [1577, 1582, 1578], [1629, 1633, 1634], [1068, 1066, 1069],
+]
+UI_IMAGES += [(k, f'levelparticle_{d}_{f}')
+              for d, frames in enumerate(LEVEL_PARTICLES)
+              for f, k in enumerate(frames)]
 UI_IMAGES += [(k, f'effect_{name}_{a}_{f}')
               for name, anims in EFFECTS.items()
               for a, frames in enumerate(anims)

@@ -380,7 +380,27 @@ All'avvio deve comparire:
     `game_turn()` e `game_undo()` la chiamano dopo il turno / l'undo (un fotogramma per mossa).
   - [ ] Test su Azahar: un livello con oggetti animati; i fotogrammi avanzano a ogni mossa,
     anche se il giocatore resta fermo (A = attendi); con SLEEP si fermano.
-- [ ] **Particelle del livello** (`levelparticles`: neve, bolle, nuvole…).
+- [x] **Particelle del livello** (`levelparticles`: neve, bolle, nuvole…).
+  - **Effetti sul movimento**: verificato che nell'originale non ce ne sono. Il Lua crea particelle
+    solo per distruzione, vittoria, sblocchi, TELE, EAT…; nell'eseguibile tutte le particelle
+    passano dalla funzione generica di creazione per nome (`0x57c700`), nessun evento ne crea da
+    solo, e `effect_poof` non viene mai richiesto. Lo scorrimento fluido degli oggetti è la voce
+    "Animazione di movimento" più sotto.
+  - `levelparticles()` esisteva ma non veniva mai chiamata: ora `level_load()` la chiama con la
+    chiave `particles=` del `.ld` (139 livelli: soot, pollen, bubbles, dust, smoke, snow, sparks).
+  - Immagini dall'eseguibile: oggetto `Level_particle`, una sola animazione (velocità 12, 3
+    fotogrammi) con una **direzione MMF per tipo**, quella che `levelparticles()` imposta in
+    `direction`: 0 bolle (anello), 1 soot/sparks/dust/snow (puntino), 2 nuvole, 3 fumo (sbuffo
+    vuoto), 4 fiore (non usato), 5 polline ("Y"). `tools/extract_images.py` (`LEVEL_PARTICLES`)
+    → `romfs/Data/UI/levelparticle_<dir>_<n>.spr`.
+  - Movimento (in `particles3ds.c`) ricostruito dai valori che imposta il Lua, perché gli eventi
+    MMF non sono stati trovati: `XVEL`/`YVEL` in pixel per tick per caselle da 24 px (scalati
+    alla casella del 3DS), scala, `DIR` = fase dell'ondeggiamento delle bolle (0–259) o velocità
+    di rotazione del fumo; escono da un lato della stanza e rientrano dall'altro. Disegnate
+    dietro gli oggetti, tranne la neve (`INFRONT`) che sta davanti. Ferme durante la pausa.
+  - [ ] Test su Azahar: 4 "pillar yard" (bolle), 7 "catch the thief!" (fumo), 17 "unreachable
+    shores" (polvere), 100 "love at first sight" (neve), 179 "volcanic cavern" (scintille).
+    Da valutare la velocità (stimata) e le prestazioni su Old 3DS.
 - [ ] **Sfondi** (`[images]` nel `.ld`, `MF_loadbackimage`).
 - [ ] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
       interpolare `x`/`y` verso la posizione (`POSITIONING`).

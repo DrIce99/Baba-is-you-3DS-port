@@ -161,6 +161,61 @@ void particles_draw(void) {
     }
 }
 
+/* ---------------- level particles ----------------
+   Objects "Level_particle" created by levelparticles() (effects.c) from particles= of the .ld.
+   Images and frames from the executable (UI/levelparticle_<dir>_<frame>.spr, 3 frames at MMF
+   speed 12); the object's direction selects the type (0 bubbles, 1 soot/sparks/dust/snow,
+   2 clouds, 3 smoke, 5 pollen). The motion was in MMF events: reconstructed from the values
+   levelparticles() sets, XVEL/YVEL in pixels per tick for 24 px tiles, scale, DIR = phase of the
+   bubbles' sway (0-259) or rotation speed of the smoke; particles wrap around the room. */
+static int lp_timer;
+
+void levelparticles_start(void) {
+    const char *name = MF_read("level", "general", "particles");
+    if (name[0]) levelparticles(name);
+}
+
+void levelparticles_update(void) {
+    float ts = tile_px(), k = ts / 24.0f, pad = ts;
+    float x0 = (float)Xoffset - pad, y0 = (float)Yoffset - pad;
+    float w = roomsizex * ts + 2 * pad, h = roomsizey * ts + 2 * pad;
+    lp_timer++;
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (!streq(u->className, "Level_particle")) continue;
+        u->x += u->values[XVEL] * k;
+        u->y += u->values[YVEL] * k;
+        if (u->direction == 0) {                         /* bubbles: sideways sway */
+            u->values[DIR] = fmod(u->values[DIR] + 1, 260);
+            u->x += sin(u->values[DIR] * 2 * M_PI / 260) * 0.4 * k;
+        } else if (u->direction == 3) {                  /* smoke: slow spin */
+            u->angle += u->values[DIR];
+        }
+        if (u->x < x0) u->x += w; else if (u->x > x0 + w) u->x -= w;
+        if (u->y < y0) u->y += h; else if (u->y > y0 + h) u->y -= h;
+    }
+}
+
+/* infront: snow (flag INFRONT) is drawn above the objects, the others below */
+void levelparticles_draw(bool infront) {
+    float ts = tile_px();
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (!u->visible || !streq(u->className, "Level_particle") || u->flags[INFRONT] != infront) continue;
+        HostObj *o = host_obj(id);
+        int frame = (lp_timer * 12 / 100 + id) % 3;   /* own phase per particle */
+        char name[32];
+        snprintf(name, sizeof name, "levelparticle_%d_%d", u->direction, frame);
+        const C2D_Image *img = sprite_ui(name);
+        float sc = (float)(u->scaleX > 0 ? u->scaleX : 1) * ts / 24.0f;
+        u32 col = sprites_colour(o->c1, o->c2);
+        if (!img) { C2D_DrawCircleSolid((float)u->x, (float)u->y, 0.15f, 2 * sc + 0.5f, col); continue; }
+        C2D_ImageTint tint;
+        C2D_PlainImageTint(&tint, col, 1.0f);
+        C2D_DrawImageAtRotated(*img, (float)u->x, (float)u->y, 0.15f, (float)(u->angle * M_PI / 180), &tint, sc, sc);
+    }
+}
+
 /* continuous effects of WIN, BEST, TELE, HOT, BONUS, WONDER, SAD, SLEEP, END (effects.c):
    every frame, as the MMF event did (counter in generaldata, then effects(counter)); that event
    skipped frames with INEDITOR or IGNORE set, e.g. during the map unlock animation */

@@ -281,6 +281,7 @@ int main(void) {
         if (in_game()) {                 /* frozen while the pause menu is open */
             particles_effects();
             particles_update();
+            levelparticles_update();
         }
         objects_gc();
         render_frame();
