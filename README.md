@@ -514,11 +514,10 @@ All'avvio deve comparire:
     nell'oggetto `customsprite`: qui `button_undo_0` / `button_restart_0` (le parole "undo" e
     "restart", 48×24, già in `Data/Sprites`).
   - Disegno (`draw_undotooltip()`): le coordinate sono dello schermo di gioco (320 px, in alto al
-    centro); disegnato in alto sullo schermo superiore, ricentrato sui 400 px, fuori dalla vista
-    del livello (non ruota e non scorre). Icone B e Y con `draw_control_icon()`.
-  - Le particelle "glow" che `undotooltip()` crea attorno ai pulsanti usano coordinate di schermo
-    convertite in caselle: compaiono nel posto sbagliato (piccola imprecisione, da sistemare se si
-    nota).
+    centro). Prima disegnato in alto sullo schermo superiore; ora sullo schermo inferiore sopra i
+    pulsanti touch (vedi "Sovrapposizioni", sezione 6). Icone B e Y con `draw_control_icon()`.
+  - Le particelle "glow" che `undotooltip()` creava attorno ai pulsanti finivano fuori posto:
+    tolte (sezione 6, "Sovrapposizioni").
   - [ ] Test su Azahar: distruggere l'unico YOU (es. `BABA IS YOU` rotto o Baba nella lava),
     aspettare ~3 s → compaiono B "undo" e Y "restart"; undo → spariscono.
 
@@ -551,8 +550,8 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
   - ✅ Ottimizzazione confermata su Azahar.
   - Scintille del tremolio (`shake_units()`) fuori posto: il Lua riconvertiva la posizione in
     caselle con `(u->x - Xoffset) / tilesize`, senza `TILEMULT` e contando due volte il centro
-    della casella. Ora usa la casella dell'unità (`XPOS`/`YPOS`). Lo stesso errore resta nelle
-    scintille del suggerimento undo/restart (sezione 4).
+    della casella. Ora usa la casella dell'unità (`XPOS`/`YPOS`). Le scintille del suggerimento
+    undo/restart, con lo stesso errore, sono state tolte (sezione 6).
   - [ ] Test su Azahar: le scintille devono comparire sulle caselle che tremano.
 - [x] **Finale** (`ending`): regole END, fasi 1–6, crediti a tessere
       (`MF_hack_removecredit` / `MF_hack_movecredit` sono stub), oggetti `Flower_center`,
@@ -637,15 +636,36 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     PC (predefinita 1 nel port): non viene usata per questa modalità, che è manuale.
   - [ ] Test su Azahar: R in un livello normale e in uno grande (es. 35×20), muovere Baba
     vicino ai bordi (la telecamera si ferma al bordo della stanza), più YOU distanti, mappa.
-- [ ] Valutare una **modalità a due schermi** per i livelli alti: righe superiori sullo
+- [x] Valutare una **modalità a due schermi** per i livelli alti: righe superiori sullo
       schermo di sopra, inferiori su quello di sotto (sacrificando il pannello regole).
-- [ ] Bordo del livello: usare lo sprite del bordo invece del colore pieno.
+  - **Valutata e scartata.** Gli schermi hanno larghezze diverse (400 e 320 px): la griglia o
+    viene tagliata ai lati sotto, o rimpicciolita a 320 px anche sopra, perdendo proprio la
+    leggibilità che si cercava. Tra i due schermi c'è la cornice fisica, che spezzerebbe a metà
+    le regole e gli oggetti a cavallo. Si perderebbero anche il pannello regole, i pulsanti
+    touch e il suggerimento undo/restart. La modalità zoom (R, voce sopra) risolve meglio la
+    leggibilità dei livelli grandi.
+- [x] Bordo del livello: usare lo sprite del bordo invece del colore pieno.
+  - **Verificato: lo sprite non esiste.** Nell'originale il bordo è disegnato dall'estensione MMF
+    "Tile Map" (`MF_setmaptile` per le caselle del bordo), con un solo colore; nel gioco PC è una
+    fascia piatta. Nei dati e nell'eseguibile non c'è uno sprite del bordo (i file `hedge_*`
+    sono la siepe). Il disegno attuale, caselle piene nel colore `edge` (1,0), corrisponde già.
 
-- [ ] **Sovrapposizioni** (segnalato durante il test delle icone dei tutorial): organizzare
+- [x] **Sovrapposizioni** (segnalato durante il test delle icone dei tutorial): organizzare
       meglio dove compaiono pulsanti, icone dei comandi e selezioni, in modo che non si coprano
       a vicenda né coprano il livello (es. icone dei tutorial ingrandite a 16 px rispetto a
       caselle da ~12 px, cursore della mappa, etichette). Da progettare insieme alla scala degli
       sprite e ai livelli grandi (voci sopra).
+  - Icone dei tutorial: ora grandi **esattamente una casella** (prima almeno 16 px, sporgevano
+    sugli oggetti vicini). Con lo zoom (R) diventano 24 px e usano il font del gioco; senza,
+    la lettera usa il font di sistema, che si ridimensiona.
+  - Suggerimento undo/restart: spostato dallo schermo superiore (copriva la cima del livello)
+    a quello **inferiore, sopra i pulsanti touch undo/restart** a cui si riferisce; l'elenco
+    regole e la didascalia della galleria gli lasciano spazio. Tolte le particelle "glow" che
+    `undotooltip()` creava attorno ai pulsanti: vivevano nel livello e finivano fuori posto.
+  - Il cursore della mappa resta dentro la sua casella (angoli che pulsano di 1 px), le
+    etichette della mappa sono sullo schermo inferiore.
+  - [ ] Test su Azahar: livello 1 "where do i go?" (START e B non coprono più le parole),
+    perdere lo YOU (il suggerimento compare in basso sopra i pulsanti), zoom con un'icona.
 
 ### Schermo inferiore (320×240): informazioni e comandi
 - [ ] **Pannello regole**: ora mostra solo "X is Y" senza condizioni. Usare il formato di

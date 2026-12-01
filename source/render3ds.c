@@ -160,7 +160,9 @@ static const char *control_button(const char *action) {
     return "";
 }
 
-static void draw_control_icon(const char *action, float cx, float cy, float size) {
+/* size: in drawing units; screen_size: the size it really has on screen (with the zoom), used to
+   choose the game font (13 px glyphs) or the scalable system font for the letter */
+static void draw_control_icon(const char *action, float cx, float cy, float size, float screen_size) {
     const char *b = control_button(action);
     u32 fg = COL(0, 3), bg = COL(0, 4);
     float z = 0.85f;
@@ -186,9 +188,9 @@ static void draw_control_icon(const char *action, float cx, float cy, float size
     } else {
         if (streq(b, "L")) C2D_DrawRectSolid(cx - size * 0.65f, cy - size * 0.42f, z, size * 1.3f, size * 0.84f, fg);
         else C2D_DrawCircleSolid(cx, cy, z, size / 2, fg);
-        if (size >= 15) {                                  /* game font glyphs are 13 px tall */
+        if (screen_size >= 15) {                           /* game font glyphs are 13 px tall */
             const C2D_Image *g = sprite_glyph((unsigned char)b[0]);
-            if (g) { sprites_draw(g, cx + 0.5f, cy, 1, bg, z + 0.01f); return; }
+            if (g) { sprites_draw(g, cx + 0.5f, cy, size / screen_size, bg, z + 0.01f); return; }
         }
         text(b, cx, cy - size * 0.36f, size / 36.0f, bg, true);
     }
@@ -260,6 +262,7 @@ static bool view_snap = true;
    are already >= 20 px, while the level is rotated, or during the intro / ending. The setting
    "disable zooming" is about the PC window scaling and is not used here. */
 static bool zoom_on;
+static float view_zoom = 1;              /* zoom factor of the current frame (1 = off) */
 static float cam_x, cam_y;               /* camera centre, level pixels at the fitted scale */
 static bool cam_snap = true;
 
@@ -339,7 +342,7 @@ static void level_view_begin(float ts) {
         if (fabsf((float)Yoffset - view_y) < 0.5f) view_y = (float)Yoffset;
     }
     C2D_ViewReset();
-    zoom_apply(ts);
+    view_zoom = zoom_apply(ts);
     C2D_ViewTranslate(view_x - (float)Xoffset, view_y - (float)Yoffset);
 
     int rot = VI(generaldata2, ROOMROTATION);
@@ -457,7 +460,9 @@ static void draw_level(void) {
     for (int id = host_first(); id; id = host_next(id)) {
         Unit *u = MF_getunit(id);
         if (!u->visible || !streq(u->className, "ControlIcon") || !streq(u->strings[BUTTONID], "InGame")) continue;
-        draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, ts * 1.2f < 16 ? 16 : ts * 1.2f);
+        /* one tile, so it does not cover the neighbouring objects (it was enlarged to 16 px);
+           with the zoom (R) it becomes 24 px and uses the game font */
+        draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, ts, ts * view_zoom);
     }
 
     /* map cursor */
@@ -495,6 +500,10 @@ static float text_wrapped(const char *s, float y, u32 col, int width, float line
     return y;
 }
 
+static bool undotooltip_shown(void);
+static void draw_undotooltip(void);
+#define TOOLTIP_H  30                    /* space the undo tooltip takes above the touch buttons */
+
 static void draw_rules_and_touch(void) {
     float y = 4;
 
@@ -508,8 +517,10 @@ static void draw_rules_and_touch(void) {
     /* gallery: caption of the selected artwork, above the touch buttons */
     const char *art = art_text();
     float rules_end = BOT_H - 56;
+    float above = undotooltip_shown() ? TOOLTIP_H : 0;   /* the tooltip sits above the buttons */
+    rules_end -= above;
     if (art[0]) {
-        text_wrapped(art, BOT_H - 40 - 3 * 16 - 4, COL(0, 3), 30, 16);
+        text_wrapped(art, BOT_H - 40 - 3 * 16 - 4 - above, COL(0, 3), 30, 16);
         rules_end -= 3 * 16 + 4;
     }
 
@@ -522,6 +533,7 @@ static void draw_rules_and_touch(void) {
             y += 16;
         }
     }
+    if (undotooltip_shown()) draw_undotooltip();
     int n;
     const char *const *labels;
     touch_buttons_game(&n, &labels);
@@ -551,7 +563,7 @@ static void draw_ui(bool top_screen) {
             C2D_DrawRectSolid(u->x - w / 2, u->y - 2, 0.4f, w, 4, COL(o->c1, o->c2));
             C2D_DrawRectSolid(u->x - w / 2 + k * w - 4, u->y - 6, 0.45f, 8, 12, COL(1, 4));
         } else if (streq(u->className, "ControlIcon")) {   /* controls menu: button of each action */
-            draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16);
+            draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16, 16);
         } else if (streq(u->className, "Letter")) {
             float x = u->x, y = u->y;
             int owner = VI(u, ONLINE);
@@ -568,18 +580,23 @@ static void draw_ui(bool top_screen) {
     }
 }
 
-/* undo/restart tooltip (undotooltip() in menu.c): created in game-screen coordinates (screenw =
-   320, top centre); drawn at the top of the upper screen, re-centred to 400 px, outside the
-   level view (does not rotate or scroll). Icons via draw_control_icon(), the "undo"/"restart"
+/* undo/restart tooltip (undotooltip() in menu.c). Created in game-screen coordinates (screenw =
+   320, top centre). It used to be drawn on top of the level; now it goes on the bottom screen,
+   right above the undo/restart touch buttons it refers to (same 320 px width, moved down by
+   TOOLTIP_DY), so it never covers the level. Icons via draw_control_icon(), the "undo"/"restart"
    words are the customsprites button_undo_0 / button_restart_0, scaled like the 16 px tiles. */
+#define TOOLTIP_Y  (BOT_H - 40 - 16)     /* centre line of the tooltip on the bottom screen */
+
+static bool undotooltip_shown(void) { return VI(generaldata2, UNDOTOOLTIP) == 1; }
+
 static void draw_undotooltip(void) {
-    float dx = (float)(TOP_W - screenw) * 0.5f;
     int wobble = sprites_wobble_frame();
+    float dy = TOOLTIP_Y - BASE_TILE * 0.8f;   /* undotooltip() puts it at y = tilesize * 0.8 */
     for (int id = host_first(); id; id = host_next(id)) {
         Unit *u = MF_getunit(id);
         if (!u->visible || !streq(u->strings[2], "UndoTooltip")) continue;
         if (streq(u->className, "ControlIcon")) {
-            draw_control_icon(u->strings[BUTTONNAME], (float)u->x + dx, (float)u->y, 16);
+            draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y + dy, 16, 16);
         } else if (streq(u->className, "customsprite") && u->strings[CUSTOMSPRITE_NAME][0]) {
             char name[USTRLEN + 8];
             snprintf(name, sizeof name, "%s_%d", u->strings[CUSTOMSPRITE_NAME], wobble);
@@ -587,7 +604,7 @@ static void draw_undotooltip(void) {
             HostObj *o = host_obj(id);
             float sc = BASE_TILE / 24.0f;
             /* XPOS/YPOS: centre of the word, 1.6 tiles right of its button */
-            if (img) sprites_draw(img, (float)u->values[XPOS] + dx, (float)u->values[YPOS], sc, COL(o->c1, o->c2), 0.9f);
+            if (img) sprites_draw(img, (float)u->values[XPOS], (float)u->values[YPOS] + dy, sc, COL(o->c1, o->c2), 0.9f);
         }
     }
 }
@@ -601,7 +618,6 @@ void render_frame(void) {
     bool seq = sequences_active(), full = sequences_fullscreen();
     if (seq || in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) {
         draw_level();
-        if (!seq) draw_undotooltip();
         sequences_draw_top();                 /* intro flowers, ending objects, credits roll */
     } else draw_ui(true);                     /* menus: top-screen elements (e.g. save slots) */
     transition_draw();

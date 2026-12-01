@@ -520,11 +520,11 @@ void undotooltip(int state) {
         for (int k = 0; k < 2; k++) {
             double x = screenw * 0.5 + tilesize * parts[k].xoff;
             createcontrolicon(parts[k].ctrl, gamepad, x, y, "UndoTooltip", 0, -1);
-            particles("glow", (x - Xoffset) / tilesize, (y - Yoffset) / tilesize, 10, 0, 3, 2, 0);
+            /* 3DS: the tooltip is drawn on the bottom screen (render3ds.c), the particles live in
+               the level on the top one: the "glow" around the buttons is not created */
 
             int uid = MF_specialcreate("customsprite");
             Unit *u = MF_getunit(uid);
-            particles("glow", ((x + tilesize * 1.6) - Xoffset) / tilesize, (y - Yoffset) / tilesize, 10, 0, 3, 2, 0);
 
             u->values[ONLINE] = 1;
             u->values[XPOS] = x + tilesize * 1.6;
@@ -538,10 +538,7 @@ void undotooltip(int state) {
         IntList tips = {0};
         MF_findspecial("UndoTooltip", &tips);
         for (int i = 0; i < tips.count; i++) {
-            Unit *u = MF_getunit(tips.data[i]);
-            particles("glow", ((u->x + tilesize * 0.2) - Xoffset) / tilesize,
-                      ((u->y + tilesize * 0.2) - Yoffset) / tilesize, 10, 0, 3, 2, 0);
-            MF_cleanspecialremove(tips.data[i]);
+            MF_cleanspecialremove(tips.data[i]);   /* 3DS: no "glow" (see above) */
         }
         il_free(&tips);
     }
