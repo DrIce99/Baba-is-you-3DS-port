@@ -316,9 +316,23 @@ All'avvio deve comparire:
   - Restano col font di sistema: numeri/lettere sulle icone della mappa (troppo piccoli: il gioco
     usa immagini apposite, `00`…`75` sono anch'esse in `Assets.dat`) e l'avviso audio.
   - [ ] Test su Azahar: menu principale, slot con le icone, pausa, nome del livello sulla mappa.
-- [ ] **Icone dei pulsanti nei tutorial** (`createcontrolicon`, oggetti `ControlIcon`):
+- [x] **Icone dei pulsanti nei tutorial** (`createcontrolicon`, oggetti `ControlIcon`):
       ora non vengono disegnate. Il font di sistema 3DS ha i glifi dei tasti
       (U+E000 = A, U+E001 = B, U+E002 = X, U+E003 = Y, U+E004 = L, U+E005 = R).
+  - `draw_control_icon()` in `render3ds.c`, disegnate con le primitive di citro2d (non con i glifi
+    del font di sistema, per avere dimensioni prevedibili). L'icona dipende dall'**azione**
+    (`BUTTONNAME`), non dai valori `gamepad` delle impostazioni: sul 3DS i tasti sono fissi
+    (`BTN_*` in `platform3ds.h`). idle/confirm → A, undo → B (undo2 → L), restart → Y,
+    pause → START (pillola), movimento → croce direzionale (con una tacca scura sul braccio se
+    l'azione è una direzione singola).
+  - In gioco: special `controls,<azione>` del `.ld`, creata da `handlespecial()` al centro della
+    casella; dato che il 3DS conta come gamepad, right/left/up non vengono create e down diventa
+    `move` (una croce sola), come nel gioco originale con il controller. Dimensione 1,2 caselle,
+    almeno 16 px (sotto, la lettera non si legge). Disegnate anche nei menu (righe dei comandi).
+  - [ ] Test su Azahar: livelli 0 "baba is you" (croce), 1 "where do i go?" (START e B),
+    3 "out of reach" (B), 7 "catch the thief!" e 10 "affection" (A), mappa 106 (croce e A).
+  - `UndoTooltip` (icone di undo/restart dopo la morte) resta scollegato: è la voce
+    "Tooltip undo/restart" più sotto.
 - [ ] **Regole bloccate**: disegnare la croce sulle parole delle regole annullate
       (oggetti `Ingame_blocked`).
 - [ ] **Particelle** (`MF_particles`, `MF_particle`, `doparticles`): vittoria, distruzione,

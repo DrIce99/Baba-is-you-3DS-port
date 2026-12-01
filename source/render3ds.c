@@ -124,6 +124,56 @@ static void draw_cursor(float x, float y, float ts, int wobble) {
     C2D_DrawRectSolid(r - len, b - th, 0.9f, len, th, col); C2D_DrawRectSolid(r - th, b - len, 0.9f, th, len, col);
 }
 
+/* ControlIcon (createcontrolicon): the original shows the bound key/gamepad button of an action
+   (BUTTONNAME: idle, undo, restart, pause, move/right/up/left/down, "2" = second binding).
+   The 3DS buttons are fixed (BTN_* in platform3ds.h), so the action is mapped directly. */
+static const char *control_button(const char *action) {
+    static const struct { const char *action, *button; } map[] = {
+        { "idle", "A" }, { "confirm", "A" }, { "undo", "B" }, { "undo2", "L" },
+        { "restart", "Y" }, { "restart2", "Y" }, { "pause", "START" }, { "pause2", "START" },
+        { "move", "DPAD" },
+        { "right", "DPAD" }, { "up", "DPAD" }, { "left", "DPAD" }, { "down", "DPAD" },
+        { "right2", "DPAD" }, { "up2", "DPAD" }, { "left2", "DPAD" }, { "down2", "DPAD" },
+    };
+    for (size_t i = 0; i < sizeof map / sizeof map[0]; i++)
+        if (streq(action, map[i].action)) return map[i].button;
+    return "";
+}
+
+static void draw_control_icon(const char *action, float cx, float cy, float size) {
+    const char *b = control_button(action);
+    u32 fg = COL(0, 3), bg = COL(0, 4);
+    float z = 0.85f;
+    if (!b[0]) return;
+
+    if (streq(b, "DPAD")) {
+        float t = size * 0.34f, l = size;
+        C2D_DrawRectSolid(cx - l / 2, cy - t / 2, z, l, t, fg);
+        C2D_DrawRectSolid(cx - t / 2, cy - l / 2, z, t, l, fg);
+        /* a single direction ("right", "up2"...): dark notch on that arm */
+        float d = size * 0.33f, dx = 0, dy = 0, k = t * 0.45f;
+        if (strncmp(action, "right", 5) == 0) dx = d;
+        else if (strncmp(action, "left", 4) == 0) dx = -d;
+        else if (strncmp(action, "up", 2) == 0) dy = -d;
+        else if (strncmp(action, "down", 4) == 0) dy = d;
+        if (dx || dy) C2D_DrawRectSolid(cx + dx - k / 2, cy + dy - k / 2, z + 0.01f, k, k, bg);
+    } else if (streq(b, "START")) {
+        float w = size * 2.0f, h = size * 0.7f;
+        C2D_DrawRectSolid(cx - w / 2 + h / 2, cy - h / 2, z, w - h, h, fg);
+        C2D_DrawCircleSolid(cx - w / 2 + h / 2, cy, z, h / 2, fg);
+        C2D_DrawCircleSolid(cx + w / 2 - h / 2, cy, z, h / 2, fg);
+        text("START", cx, cy - h * 0.42f, h / 28.0f, bg, true);
+    } else {
+        if (streq(b, "L")) C2D_DrawRectSolid(cx - size * 0.65f, cy - size * 0.42f, z, size * 1.3f, size * 0.84f, fg);
+        else C2D_DrawCircleSolid(cx, cy, z, size / 2, fg);
+        if (size >= 15) {                                  /* game font glyphs are 13 px tall */
+            const C2D_Image *g = sprite_glyph((unsigned char)b[0]);
+            if (g) { sprites_draw(g, cx + 0.5f, cy, 1, bg, z + 0.01f); return; }
+        }
+        text(b, cx, cy - size * 0.36f, size / 36.0f, bg, true);
+    }
+}
+
 static void draw_level(void) {
     float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
     float scale = ts / 24.0f;                             /* Baba sprites are 24x24 */
@@ -161,6 +211,14 @@ static void draw_level(void) {
         }
     }
     free(list);
+
+    /* tutorial button icons (level specials "controls,<action>"): created by handlespecial() at
+       the tile centre, in top-screen coordinates. At least 16 px so the letter stays readable. */
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (!u->visible || !streq(u->className, "ControlIcon") || !streq(u->strings[BUTTONID], "InGame")) continue;
+        draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, ts * 1.2f < 16 ? 16 : ts * 1.2f);
+    }
 
     /* map cursor */
     IntList cur = {0};
@@ -249,6 +307,8 @@ static void draw_ui(bool top_screen) {
             float k = range > 0 ? (float)((u->values[SLIDER_CURR] - u->values[SLIDER_MIN]) / range) : 0;
             C2D_DrawRectSolid(u->x - w / 2, u->y - 2, 0.4f, w, 4, COL(o->c1, o->c2));
             C2D_DrawRectSolid(u->x - w / 2 + k * w - 4, u->y - 6, 0.45f, 8, 12, COL(1, 4));
+        } else if (streq(u->className, "ControlIcon")) {   /* controls menu: button of each action */
+            draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16);
         } else if (streq(u->className, "Letter")) {
             float x = u->x, y = u->y;
             int owner = VI(u, ONLINE);
