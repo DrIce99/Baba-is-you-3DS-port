@@ -26,6 +26,21 @@
 static int endid, introid;
 static bool intro_pending, active, rolling;
 
+/* sounds of the sequences, decoded in the background before they are needed (audio_preload):
+   decoding them on first use stalled the intro. Names missing from Data/Sounds are skipped. */
+static const char *const INTRO_SOUNDS[] = {
+    "intro_reverse_baba", "whoooooosh_loud", "intro_disappear_1", "intro_flower_1",
+    "intro_flower_2", "intro_flower_3", "intro_flower_4", "intro_flower_5", "intro_flower_6",
+    "intro_flower_7",
+};
+static const char *const ENDING_SOUNDS[] = {
+    "ending_reverse_baba_loop_start", "ending_reverse_baba_loop_end", "dididi", "themetune",
+    "intro_flower_1", "intro_flower_2", "intro_flower_3", "intro_flower_4", "intro_flower_5",
+    "intro_flower_6", "intro_flower_7",
+};
+static const char *const DONE_SOUNDS[] = { "whoooooosh", "burn3_short", "ending_rumble_quiet" };
+#define NSOUNDS(a) (int)(sizeof a / sizeof a[0])
+
 /* ======================= scrolling credits ======================= */
 #define ROLL_MAX 220
 static char roll_lines[ROLL_MAX][192];
@@ -164,6 +179,7 @@ void MF_end(int player, int target) {
     if (VI(e, ENDPHASE) > 0 || VI(e, ALLISDONE) > 0) return;
     for (int i = 0; i < MAX_VALUES; i++) e->values[i] = 0;
     e->values[ENDPHASE] = 1;
+    audio_preload(ENDING_SOUNDS, NSOUNDS(ENDING_SOUNDS));
     e->values[3] = player;
     e->values[4] = target;
     generaldata->values[IGNORE] = 1;
@@ -178,14 +194,19 @@ void MF_allisdone(void) {
     if (VI(e, ENDPHASE) > 0 || VI(e, ALLISDONE) > 0) return;
     for (int i = 0; i < MAX_VALUES; i++) e->values[i] = 0;
     e->values[ALLISDONE] = 1;
+    audio_preload(DONE_SOUNDS, NSOUNDS(DONE_SOUNDS));
     MF_store("save", generaldata->strings[WORLD], "done", "1");  /* slot label: Baba icon */
     storage_flush();
     screen_to_top(true);
     active = true;
 }
 
+
 /* firstlevel() calls it before the level is loaded: started by sequences_level_loaded() */
-void MF_intro(void) { intro_pending = true; }
+void MF_intro(void) {
+    intro_pending = true;
+    audio_preload(INTRO_SOUNDS, NSOUNDS(INTRO_SOUNDS));   /* the first flower comes after ~3 s */
+}
 
 /* Intro set-up (MMF): the words are hidden and revealed one by one by dointro(); the objects
    wait greyed out and floating until settle_unit() gives them their colour and layer. */

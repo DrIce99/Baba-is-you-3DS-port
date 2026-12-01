@@ -68,7 +68,8 @@ void audio_exit(void);
 void audio_music(const char *name);      /* Data/Music/<name>.ogg, looping; "" stops */
 void audio_level_music(const char *level);   /* music= of the loaded .ld, with defaults */
 void audio_turn_sounds(void);            /* TURNSOUND / REMOVALSOUND chosen during the turn */
-const char *audio_warning(void);         /* why audio is off, "" if it works (shown on the main menu) */
+const char *audio_warning(void);
+void audio_preload(const char *const *names, int n);   /* decodes these effects in the background */         /* why audio is off, "" if it works (shown on the main menu) */
 
 /* particles3ds.c */
 void particles_clear(void);              /* level change */

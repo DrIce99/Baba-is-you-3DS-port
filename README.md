@@ -269,6 +269,13 @@ All'avvio deve comparire:
   - ✅ Estratti in `romfs/Data/Sounds` con `--named-only` (86 file, 8,6 MB, ignorati da git).
     `Assets.dat` e l'eseguibile non servono più nel progetto.
   - Un suono mancante viene registrato una volta sola nel log (`DIAG audio: sound … not found`).
+  - **Precaricamento in background** (`audio_preload()`): un thread a priorità più bassa del
+    principale decodifica gli effetti che una sequenza sta per usare, sfruttando il tempo in cui
+    il thread principale aspetta il fotogramma; i risultati entrano nella cache in
+    `audio_update()`. Se un suono serve prima che sia pronto: tolto dalla coda e decodificato
+    subito, oppure atteso se è già in decodifica. Usato da intro, finale e ALL IS DONE (dopo la
+    prova: l'intro scattava a ogni suono nuovo). Da verificare che `linearAlloc` sia sicuro tra
+    thread (libctru lo protegge con un lock).
 - [x] Musica del livello/mappa (chiave da individuare nel `.ld` / `world_data.txt`),
       `MF_playmusic`, `MF_musicstate` (musica attenuata quando non c'è nessun YOU).
   - Chiave `music=` del `.ld` (burn, forest, stars, float, cave, garden, factory, ruin,
@@ -536,8 +543,17 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     (`text_<tipo>`), oppure `strings[1]` "c1,c2".
   - I fiori si posizionano su `u->x`/`u->y` delle unità: `positions_update()` ora tiene queste
     coordinate sul centro della casella disegnata (prima erano 0), come faceva l'MMF.
-  - [ ] Test su Azahar: **nuovo slot** → livello 0 vuoto, fiori che rivelano BABA, WALL, ROCK,
-    FLAG, poi le IS/STOP/PUSH/WIN, infine YOU; i comandi tornano attivi alla fine.
+  - ✅ Provata su Azahar: funziona. Scattava "in certi momenti": ogni suono nuovo (fiori, whoosh,
+    reverse baba) veniva decodificato per intero sul thread principale al primo uso. Ora
+    `MF_intro()` li fa precaricare in background (vedi sezione 3); lo stesso per finale e ALL IS
+    DONE. Alcuni suoni dell'intro (`intro_reveal_*`, `intro_disappear_2-4`) non sono tra i nomi
+    ricavati dall'eseguibile, quindi restano muti.
+  - ✅ Ottimizzazione confermata su Azahar.
+  - Scintille del tremolio (`shake_units()`) fuori posto: il Lua riconvertiva la posizione in
+    caselle con `(u->x - Xoffset) / tilesize`, senza `TILEMULT` e contando due volte il centro
+    della casella. Ora usa la casella dell'unità (`XPOS`/`YPOS`). Lo stesso errore resta nelle
+    scintille del suggerimento undo/restart (sezione 4).
+  - [ ] Test su Azahar: le scintille devono comparire sulle caselle che tremano.
 - [x] **Finale** (`ending`): regole END, fasi 1–6, crediti a tessere
       (`MF_hack_removecredit` / `MF_hack_movecredit` sono stub), oggetti `Flower_center`,
       `Ending_credits`, `Ending_theend`. Contiene la riga aggiunta "conversion (lua-c): drice".

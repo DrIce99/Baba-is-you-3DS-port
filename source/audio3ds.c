@@ -137,26 +137,121 @@ static void cache_make_room(u32 need) {
     }
 }
 
-static Sound *sound_get(const char *name) {
-    Sound *s = sm_get(&sounds, name);
-    if (s) {
-        if (s == &missing) return NULL;
-        s->lastuse = ++use_clock;
-        return s;
-    }
-    s = sound_load(name);
+/* ---- background preloading ----
+   Decoding an .ogg effect the first time it plays (Tremor, whole file) stalls the main thread,
+   noticeably for the long sounds of the intro and the ending, even more on an emulator. A
+   low-priority thread decodes the sounds a sequence is about to use; it runs while the main
+   thread waits for the frame, and the results enter the cache in audio_update(). */
+#define PRE_MAX 32
+static char pre_queue[PRE_MAX][STRLEN];
+static int pre_count;                                  /* queued, not started */
+static char pre_busy[STRLEN];                          /* being decoded */
+static struct { char name[STRLEN]; Sound *s; } pre_done[PRE_MAX];
+static int pre_ndone;
+static LightLock pre_lock;
+static LightEvent pre_event;
+static Thread pre_thread;
+static volatile bool pre_quit;
+
+static Sound *sound_decode(const char *name) {
+    Sound *s = sound_load(name);
 #ifdef HAVE_VORBIS
     if (!s) s = sound_load_ogg(name);
 #endif
+    return s;
+}
+
+static void pre_thread_fn(void *arg) {
+    (void)arg;
+    while (!pre_quit) {
+        LightLock_Lock(&pre_lock);
+        bool got = pre_count > 0;
+        if (got) {
+            snprintf(pre_busy, STRLEN, "%s", pre_queue[0]);
+            memmove(pre_queue[0], pre_queue[1], (size_t)(pre_count - 1) * STRLEN);
+            pre_count--;
+        }
+        LightLock_Unlock(&pre_lock);
+        if (!got) { LightEvent_Wait(&pre_event); continue; }
+
+        Sound *s = sound_decode(pre_busy);
+        LightLock_Lock(&pre_lock);
+        if (pre_ndone < PRE_MAX) {
+            snprintf(pre_done[pre_ndone].name, STRLEN, "%s", pre_busy);
+            pre_done[pre_ndone++].s = s;
+        } else if (s) { linearFree(s->data); free(s); }
+        pre_busy[0] = 0;
+        LightLock_Unlock(&pre_lock);
+    }
+}
+
+static void cache_add(const char *name, Sound *s) {
     if (!s) {
         babalog("DIAG audio: sound %s not found", name);   /* logged once, then cached */
         sm_set(&sounds, name, &missing);
-        return NULL;
+        return;
     }
     cache_make_room(s->bytes);
     cache_bytes += s->bytes;
     s->lastuse = ++use_clock;
     sm_set(&sounds, name, s);
+}
+
+/* main thread: decoded sounds -> cache */
+static void pre_collect(void) {
+    if (!pre_thread) return;
+    LightLock_Lock(&pre_lock);
+    for (int i = 0; i < pre_ndone; i++) {
+        if (sm_get(&sounds, pre_done[i].name)) {          /* already loaded meanwhile */
+            if (pre_done[i].s) { linearFree(pre_done[i].s->data); free(pre_done[i].s); }
+        } else cache_add(pre_done[i].name, pre_done[i].s);
+    }
+    pre_ndone = 0;
+    LightLock_Unlock(&pre_lock);
+}
+
+void audio_preload(const char *const *names, int n) {
+    if (!audio_ok || !pre_thread) return;
+    LightLock_Lock(&pre_lock);
+    for (int i = 0; i < n; i++) {
+        if (sm_get(&sounds, names[i]) || streq(pre_busy, names[i])) continue;
+        bool queued = false;
+        for (int k = 0; k < pre_count; k++) if (streq(pre_queue[k], names[i])) queued = true;
+        if (!queued && pre_count < PRE_MAX) snprintf(pre_queue[pre_count++], STRLEN, "%s", names[i]);
+    }
+    LightLock_Unlock(&pre_lock);
+    LightEvent_Signal(&pre_event);
+}
+
+static Sound *sound_get(const char *name) {
+    Sound *s = sm_get(&sounds, name);
+    if (!s && pre_thread) {
+        /* not ready: drop it from the queue (decoded here), or wait if it is being decoded */
+        LightLock_Lock(&pre_lock);
+        for (int k = 0; k < pre_count; k++)
+            if (streq(pre_queue[k], name)) {
+                memmove(pre_queue[k], pre_queue[k + 1], (size_t)(pre_count - k - 1) * STRLEN);
+                pre_count--;
+                break;
+            }
+        bool busy = streq(pre_busy, name);
+        LightLock_Unlock(&pre_lock);
+        while (busy) {
+            svcSleepThread(1000000);                    /* 1 ms */
+            LightLock_Lock(&pre_lock);
+            busy = streq(pre_busy, name);
+            LightLock_Unlock(&pre_lock);
+        }
+        pre_collect();
+        s = sm_get(&sounds, name);
+    }
+    if (s) {
+        if (s == &missing) return NULL;
+        s->lastuse = ++use_clock;
+        return s;
+    }
+    s = sound_decode(name);
+    cache_add(name, s);
     return s;
 }
 
@@ -350,6 +445,10 @@ void audio_init(void) {
     s32 prio = 0x30;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
     mus_thread = threadCreate(mus_thread_fn, NULL, 32 * 1024, prio - 1, -1, false);
+    /* preloading: below the main thread, so it only uses the time the main thread waits */
+    LightLock_Init(&pre_lock);
+    LightEvent_Init(&pre_event, RESET_ONESHOT);
+    pre_thread = threadCreate(pre_thread_fn, NULL, 32 * 1024, prio + 1, -1, false);
 #else
     host_log("audio: ndsp ok, but built without Tremor (3ds-libvorbisidec): music disabled");
     audio_warn = "no music/sounds: built without 3ds-libvorbisidec";
@@ -359,6 +458,7 @@ void audio_init(void) {
 /* once per frame: volumes from the settings ("music" / "sound", 0-100) */
 void audio_update(void) {
     if (!audio_ok) return;
+    pre_collect();
     vol_sound = atoi(MF_read("settings", "settings", "sound")) / 100.0f;
     vol_music = atoi(MF_read("settings", "settings", "music")) / 100.0f;
 #ifdef HAVE_VORBIS
@@ -383,6 +483,14 @@ void audio_exit(void) {
     mus_quit = true;
     LightEvent_Signal(&mus_event);
     if (mus_thread) { threadJoin(mus_thread, U64_MAX); threadFree(mus_thread); }
+    if (pre_thread) {
+        pre_quit = true;
+        LightEvent_Signal(&pre_event);
+        threadJoin(pre_thread, U64_MAX);
+        threadFree(pre_thread);
+        pre_thread = NULL;
+        pre_collect();
+    }
     music_close();
     for (int i = 0; i < MUS_BUFS; i++) linearFree(musdata[i]);
 #endif

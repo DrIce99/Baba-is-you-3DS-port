@@ -527,8 +527,11 @@ static void shake_units(const char *name, bool doparticles, int every, int timer
         if (!streq(u->strings[UNITNAME], name)) continue;
         u->x += rnd(-2, 2);
         u->y += rnd(-2, 2);
+        /* 3DS: the Lua turned the screen position back into tiles with (u->x - Xoffset) /
+           tilesize, which ignores TILEMULT (a 3DS tile is ~12 px, not 16) and counts the tile
+           centre twice: the sparkles drifted away from the tiles. The unit's tile is used. */
         if (doparticles && timer % every == 0)
-            particles("bling", (u->x - Xoffset) / tilesize, (u->y - Yoffset) / tilesize, 1, 1, 1, 0, 1);
+            particles("bling", u->values[XPOS], u->values[YPOS], 1, 1, 1, 0, 1);
     }
 }
 
