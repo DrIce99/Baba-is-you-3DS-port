@@ -302,6 +302,7 @@ int main(void) {
         audio_update();
         map_anim_update();
         transition_update();
+        sequences_update();
         if (in_game()) {                 /* frozen while the pause menu is open */
             particles_effects();
             particles_update();

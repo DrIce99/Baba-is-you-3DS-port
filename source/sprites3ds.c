@@ -158,6 +158,8 @@ const C2D_Image *sprite_glyph(unsigned char c) {
     static SpriteTex *glyphs[256];
     static bool tried[256];
     if (c >= 'a' && c <= 'z') c = (unsigned char)(c - 'a' + 'A');
+    else if (c >= 0xE0 && c <= 0xFE && c != 0xF7) c = (unsigned char)(c - 0x20);   /* Latin-1: ä -> Ä */
+    else if (c == 0x9A) c = 0x8A;                                                   /* cp1252: š -> Š */
     if (!tried[c]) {
         char path[64];
         snprintf(path, sizeof path, ROMFS_DIR "Data/Font/%02x.spr", c);

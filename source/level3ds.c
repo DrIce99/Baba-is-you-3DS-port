@@ -566,6 +566,7 @@ bool level_load(const char *name_) {
     levelparticles_start();
     background_from_level();
     place_cursor();
+    sequences_level_loaded();   /* intro of the very first level (MF_intro from firstlevel()) */
 
     if (VI(editor, LEVELTYPE) == 1) gates_pending = true;   /* gates open after the unlock, if any */
     if (newclear) {

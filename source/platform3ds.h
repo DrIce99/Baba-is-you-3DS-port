@@ -85,6 +85,16 @@ bool transition_active(void);            /* input is ignored meanwhile */
 void transition_update(void);            /* once per frame */
 void transition_draw(void);              /* top screen, above everything */
 
+/* sequences3ds.c: intro, ending, ALL IS DONE, credits */
+void sequences_update(void);             /* once per frame */
+void sequences_draw_top(void);
+void sequences_level_loaded(void);       /* end of level_load(): starts the intro if requested */
+bool sequences_active(void);             /* input is ignored meanwhile */
+bool sequences_fullscreen(void);         /* ending / ALL IS DONE (not the intro) */
+void credits_menu_open(void);            /* main menu credits, bottom screen */
+bool credits_menu_update(u32 down);      /* false when finished */
+void credits_menu_draw(void);
+
 /* storage3ds.c */
 void storage_init(void);
 void storage_flush(void);
@@ -111,7 +121,9 @@ void render_init(void);
 void render_frame(void);
 void render_exit(void);
 void background_from_level(void);
-void render_snap_view(void);             /* the level view jumps to Xoffset/Yoffset (no scrolling) */        /* level_load(): [images] of the .ld (main map island) */
+void render_snap_view(void);
+void text_glyph(unsigned char c, float cx, float cy, u32 col);   /* game font, one character */
+void text_coded(const char *s, float cx, float y);               /* line with $c1,c2 colours */             /* the level view jumps to Xoffset/Yoffset (no scrolling) */        /* level_load(): [images] of the .ld (main map island) */
 
 /* sprites3ds.c */
 void sprites_init(void);

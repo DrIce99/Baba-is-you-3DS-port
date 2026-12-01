@@ -31,6 +31,25 @@ static void font_char(unsigned char c, float cx, float cy, float scale, u32 col)
     text(s, cx, cy - 8 * scale, 0.5f * scale, col, true);
 }
 
+/* one game-font character centred on (cx, cy): writetext() letters drawn by other modules */
+void text_glyph(unsigned char c, float cx, float cy, u32 col) { font_char(c, cx, cy, 1, col); }
+
+/* a credits line: "$c1,c2" switches the colour of what follows; centred on cx, top at y */
+void text_coded(const char *s, float cx, float y) {
+    int n = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p == '$' && p[1] && p[2] == ',' && p[3]) { p += 3; continue; }
+        n++;
+    }
+    float x = cx - n * FONT_ADV * 0.5f;
+    u32 col = COL(0, 3);
+    for (const char *p = s; *p; p++) {
+        if (*p == '$' && p[1] && p[2] == ',' && p[3]) { col = COL(p[1] - '0', p[3] - '0'); p += 3; continue; }
+        font_char((unsigned char)*p, x + FONT_ADV * 0.5f, y + 6, 1, col);
+        x += FONT_ADV;
+    }
+}
+
 /* draws s with its top at y (like text()); scale 1 = pixel perfect, keep it an integer */
 static void font_text(const char *s, float x, float y, float scale, u32 col, bool center) {
     float adv = FONT_ADV * scale;
@@ -505,15 +524,21 @@ void render_frame(void) {
 
     C2D_TargetClear(top, COL(0, 4));
     C2D_SceneBegin(top);
-    if (in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) { draw_level(); draw_undotooltip(); }
-    else draw_ui(true);                       /* menus: top-screen elements (e.g. save slots) */
+    bool seq = sequences_active(), full = sequences_fullscreen();
+    if (seq || in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) {
+        draw_level();
+        if (!seq) draw_undotooltip();
+        sequences_draw_top();                 /* intro flowers, ending objects, credits roll */
+    } else draw_ui(true);                     /* menus: top-screen elements (e.g. save slots) */
     transition_draw();
 
     C2D_TargetClear(bot, COL(0, 4));
     C2D_SceneBegin(bot);
-    if (in_game()) draw_rules_and_touch();
+    if (full) { /* ending / ALL IS DONE: bottom screen left empty */ }
+    else if (in_game()) draw_rules_and_touch();
     else {
         draw_ui(false);
+        credits_menu_draw();
         const char *warn = audio_warning();
         if (warn[0] && menu.count > 0 && streq(menu.data[0], "main"))
             text(warn, BOT_W * 0.5f, BOT_H - 16, 0.42f, COL(2, 2), true);

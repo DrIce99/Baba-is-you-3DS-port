@@ -393,7 +393,9 @@ void ending(int enddataid) {
         } else if (timer == 60) {
             char text[USTRLEN];
             langtext("ending", text, sizeof text);
-            writetext(text, 0, screenw * 0.5, screenh * 0.5 - 96 * 1.6, "0", true, 2, true, NULL, 2);
+            /* 3DS: normal letters (credits 0) instead of the 24 px ones (credits 2): 22 letters x 24
+               px do not fit the 400 px screen; drawn by sequences3ds.c ("endingtext") */
+            writetext(text, 0, screenw * 0.5, screenh * 0.5 - 96 * 0.9, "endingtext", true, 2, true, NULL, 0);
         }
     }
 }

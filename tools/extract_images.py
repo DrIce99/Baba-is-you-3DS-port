@@ -75,6 +75,41 @@ LEVEL_PARTICLES = [
     [443, 515, 451], [1283, 557, 558], [668, 671, 670],
     [1577, 1582, 1578], [1629, 1633, 1634], [1068, 1066, 1069],
 ]
+# Intro and ending objects (sequences3ds.c), from their constructors in the executable:
+# name -> list of animations, each a list of frames. Written as UI/<name>_<anim>_<frame>.spr.
+SEQUENCE_OBJECTS = {
+    # Flower_center: 0 = loop, 1 = appear (MMF anim 3)
+    'flower_center': [[1026, 1029, 1030], [1015, 1018, 1020]],
+    # Flower_petal (48x24, hotspot at the inner end): 0 loop, 1 appear (3), 2 disappear (12),
+    # 3 loop of the open "you" flower (13)
+    'flower_petal': [[1007, 1014, 1013], [1019, 1021, 1022, 1023, 1024, 1013],
+                     [977, 1009, 1010, 1005, 998, 1004, 1006], [1011, 1017, 995]],
+    # "the end": 0 = written (16 frames), 1 = loop (MMF anim 12); back = black panel behind it
+    'theend': [[1354, 1351, 1353, 1350, 1347, 1352, 1346, 1345, 1349, 1344, 1315, 1331, 1341,
+                1295, 1343, 1282], [1261, 1274, 1282]],
+    'theend_back': [[1612, 1615, 1617, 1619, 1618, 1620, 1621, 1622, 1623, 1624, 1625, 1626,
+                     1627], [1627, 1364, 1366]],
+    'done_blob': [[234]], 'done_subblob': [[1614]], 'sprout': [[569, 1253, 1258]],
+}
+# Ending_credits: one 96x96 tile per MMF direction (dir = CreditTile.dir in ending.c), 3 frames
+ENDING_CREDITS = [
+    [1610, 1667, 1668], [1611, 1669, 1653], [1632, 1670, 1671], [1636, 1675, 1673],
+    [1635, 1678, 1679], [1682, 1677, 1680], [1638, 1681, 1683], [1639, 1685, 1684],
+    [1642, 1688, 1687], [1643, 1689, 1686], [1644, 1692, 1691], [1646, 1718, 1708],
+    [1645, 1739, 1690], [1648, 1753, 1740], [1649, 1757, 1737], [1655, 1760, 1758],
+    [1641, 1769, 1768], [1647, 1759, 1761], [1651, 1770, 1772], [1762, 1763, 1764],
+    [1765, 1766, 1767], [1773, 1774, 1775], [1637, 1661, 1662], [1663, 1771, 1776],
+    [1781, 1783, 1784], [1785, 1786, 1782], [1787, 1788, 1779], [1789, 1790, 1791],
+    [1792, 1793, 1795],
+]
+UI_IMAGES += [(k, f'{name}_{a}_{f}')
+              for name, anims in SEQUENCE_OBJECTS.items()
+              for a, frames in enumerate(anims)
+              for f, k in enumerate(frames)]
+UI_IMAGES += [(k, f'credit_{d}_{f}')
+              for d, frames in enumerate(ENDING_CREDITS)
+              for f, k in enumerate(frames)]
+
 # level transition (MMF objects Transition_blob / Transition_bigblob, dotransition() in effects.c)
 UI_IMAGES += [(234, 'transition_blob'), (572, 'transition_bigblob')]
 UI_IMAGES += [(k, f'levelparticle_{d}_{f}')

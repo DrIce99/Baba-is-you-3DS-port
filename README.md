@@ -517,13 +517,77 @@ All'avvio deve comparire:
 
 ## 5. Sequenze di intro e finale (P2)
 
-- [ ] **Intro** (`dointro`, `MF_intro`): fiori, rivelazione delle parole al primo avvio.
-- [ ] **Finale** (`ending`): regole END, fasi 1–6, crediti a tessere
+Il codice Lua delle tre sequenze era già convertito (`ending.c`: `dointro()`, `ending()`,
+`allisdone()`), ma nessuno lo chiamava e mancava tutta la parte dell'engine MMF: i trigger erano
+stub, e gli oggetti che le sequenze creano (fiori, tessere dei crediti, "the end", blob) non
+venivano né animati né disegnati. Ora è tutto in **`source/sequences3ds.c`**. Come per le
+particelle: **immagini e fotogrammi originali** presi dall'eseguibile (costruttori degli
+oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CREDITS`),
+**movimenti, dimensioni e tempi degli eventi MMF ricostruiti**.
+
+- [x] **Intro** (`dointro`, `MF_intro`): fiori, rivelazione delle parole al primo avvio.
+  - `MF_intro()` (chiamata da `firstlevel()` su uno slot nuovo) prenota l'intro;
+    `sequences_level_loaded()` alla fine di `level_load()` la avvia: parole nascoste, oggetti
+    grigi e sospesi (FLOAT) finché `settle_unit()` non dà loro colore e livello. Poi
+    `dointro()` a ogni fotogramma fino alla fase 7; input bloccato per tutta la durata.
+  - Oggetto `Flower_center` + `Flower_petal`: centro e anelli di petali (6 + 2 per anello,
+    `values[8]` = anelli), compaiono crescendo con l'animazione "appear" dei petali, ruotano
+    piano, si chiudono rimpicciolendo (`values[6]` = 2). Colore della parola corrispondente
+    (`text_<tipo>`), oppure `strings[1]` "c1,c2".
+  - I fiori si posizionano su `u->x`/`u->y` delle unità: `positions_update()` ora tiene queste
+    coordinate sul centro della casella disegnata (prima erano 0), come faceva l'MMF.
+  - [ ] Test su Azahar: **nuovo slot** → livello 0 vuoto, fiori che rivelano BABA, WALL, ROCK,
+    FLAG, poi le IS/STOP/PUSH/WIN, infine YOU; i comandi tornano attivi alla fine.
+- [x] **Finale** (`ending`): regole END, fasi 1–6, crediti a tessere
       (`MF_hack_removecredit` / `MF_hack_movecredit` sono stub), oggetti `Flower_center`,
       `Ending_credits`, `Ending_theend`. Contiene la riga aggiunta "conversion (lua-c): drice".
-- [ ] **ALL IS DONE** (`allisdone`, `MF_allisdone`).
-- [ ] **Crediti completi**: aggiungere tester e ringraziamenti trascrivendoli dal gioco PC
+  - `MF_end(giocatore, obiettivo)` (era un flag mai letto): avvia `ending()`; il giocatore è
+    "ended" (`values[3]`, sparisce nel fumo e diventa il fiore YOU), l'oggetto END è "ender"
+    (`values[4]`). Salva `end = 1` (icona bandiera nello slot) e blocca l'input.
+  - Fase 1: le parole diventano **blossom**, che volano al fiore. `blossom` non è nella lista
+    oggetti degli script (era un oggetto MMF): aggiunto in `values.c` con lo sprite `flower`
+    rosa, altrimenti `doconvert_unit()` falliva e la fase veniva saltata.
+  - Fasi 2–3: `dotransition()` ora usa la transizione del 3DS (`transition3ds.c`), che resta
+    **chiusa** finché il Lua non rimette `TRANSITIONED` a 0 dopo aver cambiato scena (stesso
+    meccanismo per il completamento delle mappe). `MF_loop("clear")` (prima stub) rimuove
+    fiori, oggetti del finale, particelle e sfondo. Isola con il fiore finale e i fiori delle
+    altre aree completate; "THE END" (`Ending_theend`: 16 fotogrammi di scrittura, poi ciclo;
+    ombra nel colore 1,2; pannello nero `Ending_theend_back` dietro).
+  - Fase 4: tessere da 96 px (`Ending_credits`, 29 immagini ×3 fotogrammi, `direction` =
+    tessera); `MF_hack_movecredit()` le sposta di caselle da 96 px (scorrono fino al posto) e ne
+    cambia l'immagine, `MF_hack_removecredit()` le rimpicciolisce e le toglie. Riga "conversion
+    (lua-c): drice" a timer 1100.
+  - Fase 5: **crediti che scorrono** sullo schermo superiore (da `credits.txt`, vedi sotto)
+    insieme alle tessere degli oggetti (keke, teschio, bandiera, chiave, razzo). Finiti i
+    crediti → fase 6: Baba che dorme e "thank you for playing!" (lettere normali invece di quelle
+    da 24 px, che su 400 px non stavano). Dopo 4 s un tasto torna al menu principale.
+  - Durante le sequenze `screenw`/`screenh` passano allo schermo superiore (le coordinate del Lua
+    sono in pixel di schermo) e tornano a quello inferiore alla fine; lo schermo inferiore resta
+    vuoto.
+  - **Audio**: `MF_playsound_musicvolume(nome, 4)` suonava al 4% del volume (il 4 è un canale
+    MMF, non un volume) e `MF_channelvolume(1, 0)` azzerava la musica appena partita quella del
+    finale (i canali 1 e 2 sono di effetti): corretti in `audio3ds.c`.
+  - Ricostruiti/approssimati: posizione dei fiori del finale (il Lua usa coordinate senza
+    l'offset della stanza, tranne "otherarea": aggiunto l'offset), velocità dei crediti
+    (1 px per fotogramma, righe ogni 36 px, così il razzo arriva verso la fine), crescita del blob.
+  - [ ] Test su Azahar: serve arrivare a un livello con END (o un salvataggio avanzato).
+- [x] **ALL IS DONE** (`allisdone`, `MF_allisdone`).
+  - `MF_allisdone()` avvia `allisdone()` e salva `done = 1` (icona Baba nello slot). Fase 2: il
+    livello esce dallo schermo, `island_full` scorre, fumo, `Ending_done_blob` che cresce nel
+    colore dello sfondo fino a coprire tutto; fase 3: invece del menu "endcredits" (che non
+    esiste negli script) scorrono i crediti "rovinati" di `credits_short2.txt`, poi menu
+    principale (anche con B/START).
+  - [ ] Test su Azahar: formare `ALL IS DONE`.
+- [x] **Crediti completi**: aggiungere tester e ringraziamenti trascrivendoli dal gioco PC
       (non sono nei file di dati).
+  - In realtà **sono nei dati**: `Data/Worlds/baba/credits.txt` ha tester, consulenti audio,
+    aiuti, ringraziamenti, musica, suoni, estensioni. Ora i crediti del menu principale (schermo
+    inferiore) e quelli del finale usano quel file: `#chiave` → `langtext`, `$c1,c2` → colore,
+    tutto minuscolo come nel gioco; le righe troppo lunghe vengono divise ai separatori tra i
+    nomi. In fondo: "nintendo 3ds port" / "conversion (lua-c): drice".
+  - Font: aggiunte le minuscole accentate Latin-1 (ä, ö… → glifi maiuscoli) per i nomi dei
+    crediti; i caratteri senza glifo (é, å…) vengono saltati.
+  - [ ] Test su Azahar: Credits dal menu principale (scorrono tutti, colori, un tasto esce).
 
 ## 6. Adattamento ai due schermi (P2/P3)
 
@@ -585,14 +649,15 @@ All'avvio deve comparire:
 
 | Funzione | Stato | Note |
 |---|---|---|
-| `MF_loop("clear"/"new"/"transition")` | stub | usata da mappa e finale |
-| `MF_levelconversion` | stub | vedi sezione 2 |
-| `MF_intro`, `MF_allisdone`, `MF_end` | parziale | vedi sezione 5 |
-| `MF_setart`, `MF_gateeffect` | stub | galleria, effetto cancelli |
+| `MF_loop("clear"/"new"/"transition")` | ✅ `transition3ds.c` | "new" non serve (lo fa `level_load()`); sezioni 4 e 5 |
+| `MF_levelconversion` | ✅ `main3ds.c` | vedi sezione 2 |
+| `MF_intro`, `MF_allisdone`, `MF_end`, `MF_hack_*credit` | ✅ `sequences3ds.c` | vedi sezione 5 |
+| `MF_setart` / `MF_gateeffect` | ✅ `level3ds.c` / stub | galleria; effetto cancelli ancora stub |
 | `MF_changesprite`, `MF_restoredefaults`, `MF_defaultsprite` | stub | gli sprite cambiati funzionano già via cache; servono per le icone |
 | `MF_particles`, `MF_particle` | ✅ `particles3ds.c` | immagini originali, movimento ricostruito (sezione 4) |
-| `MF_levelrotation`, `MF_scrollroom` | parziale | vedi sezione 4 |
-| `MF_playsound*`, `MF_playmusic`, `MF_channelvolume` | stub | vedi sezione 3 |
+| `MF_levelrotation`, `MF_scrollroom` | ✅ `render3ds.c`, `objects3ds.c` | vedi sezione 4 |
+| `MF_playsound*`, `MF_playmusic`, `MF_channelvolume` | ✅ `audio3ds.c` | vedi sezioni 3 e 5 |
+| `MF_loadbackimage`, `MF_movebackimage`, `MF_loadsprite` | ✅ `render3ds.c`, `objects3ds.c` | sezione 4 |
 | `MF_filelist`, `MF_dirlist`, `MF_sublayer` | stub | solo editor / livelli custom |
 
 ## 9. Fuori dal porting (per ora)

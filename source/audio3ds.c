@@ -195,7 +195,9 @@ static void sfx_play(const char *name, int freq, float vol) {
 void MF_playsound(const char *n) { sfx_play(n, 0, 1); }
 void MF_playsound_freq(const char *n, int f) { sfx_play(n, f, 1); }
 void MF_playsound_full(const char *n, int a, int b, int f) { (void)a; (void)b; MF_playsound_freq(n, f); }
-void MF_playsound_musicvolume(const char *n, int v) { sfx_play(n, 0, v / 100.0f); }
+/* the second argument is an MMF channel (the ending passes 4), not a volume: the sound is
+   played at full volume, scaled by the music setting since it replaces the music there */
+void MF_playsound_musicvolume(const char *n, int channel) { (void)channel; sfx_play(n, 0, vol_music); }
 
 void MF_stopsound(const char *n) {
     if (!audio_ok) return;
@@ -320,7 +322,10 @@ void audio_level_music(const char *level) {
 
 void MF_playmusic(const char *n, int a, int b, int c) { (void)a; (void)b; (void)c; audio_music(n); }
 void MF_musicstate(int s) { music_dim = s == 1; }
-void MF_channelvolume(int c, int v) { if (c == 1) chan_music = v / 100.0f; }
+/* MMF sound channels: the only caller is the ending, which silences channels 1 and 2 right
+   after starting the "ending" music, so they are effect channels, not the music. Nothing to do
+   here (effects are short); chan_music stays for a real music channel request. */
+void MF_channelvolume(int c, int v) { (void)c; (void)v; }
 
 /* ======================= init / per frame ======================= */
 static const char *audio_warn = "";

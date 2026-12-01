@@ -14,14 +14,12 @@ void MF_defaultsprite(int id, int a, int i, const char *k) { (void)id; (void)a; 
 /* MF_loadbackimage(), MF_movebackimage(): render3ds.c */
 void MF_gateeffect(int id, double a, int t) { (void)id; (void)a; (void)t; }
 /* MF_setart(): level3ds.c */
-void MF_hack_removecredit(const char *n) { (void)n; }
-void MF_hack_movecredit(const char *n, const char *a, const char *b, int d) { (void)n; (void)a; (void)b; (void)d; }
+/* MF_hack_removecredit(), MF_hack_movecredit(): sequences3ds.c */
 
 /* flow handled by the engine in the original */
 /* MF_loop(): transition3ds.c */
 /* MF_levelconversion(): main3ds.c */
-void MF_allisdone(void) {}
-void MF_intro(void) {}
+/* MF_allisdone(), MF_intro(), MF_end(): sequences3ds.c */
 void MF_debugmode(int on) { (void)on; }
 void MF_setmapcursor(double a, double b, double c, double d) { (void)a; (void)b; (void)c; (void)d; }
 void MF_savelevel(int id, int v) { Unit *u = MF_getunit(id); MF_store("save", generaldata->strings[WORLD], u->strings[U_LEVELFILE], v == 1 ? "1" : v == 2 ? "2" : "3"); }

@@ -2,14 +2,6 @@
 #include <string.h>
 #include "platform3ds.h"
 
-static const char *L(const char *id) {
-    static char buf[4][USTRLEN];
-    static int k = 0;
-    k = (k + 1) % 4;
-    langtext(id, buf[k], USTRLEN);
-    return buf[k];
-}
-
 static int mx, my;
 static char current[STRLEN];
 static char selected[STRLEN];
@@ -66,49 +58,16 @@ static bool slider_adjust(const char *func, int delta) {
 }
 
 /* ---------------- credits ----------------
-   In the original this screen lived in the MMF engine. Lines use the texts available in
-   lang_en.txt / ending.lua; "$4,1" colours the next words like the rest of the game. */
+   In the original this screen lived in the MMF engine. Lines from Data/Worlds/<world>/
+   credits.txt (with testers and thanks) plus the 3DS port line, scrolled on the bottom screen
+   by sequences3ds.c; any button (or a touch) goes back, and so does reaching the end. */
 static void credits_open(void) {
-    static const char *lines[] = {
-        "$4,1baba is you",
-        "",
-        "a game by",
-        "$4,1arvi teikari",
-        "",
-        NULL,                               /* "porting" (langtext) */
-        "$4,1mp2 games",
-        "",
-        "made using",
-        "$4,1multimedia fusion 2",
-        "by clickteam",
-        "",
-        "nintendo 3ds port",
-        "conversion (lua-c): drice",
-        "",
-        "",
-        NULL,                               /* "thank you for playing!" (langtext) */
-    };
-    const int n = (int)(sizeof lines / sizeof lines[0]);
-
     submenu("credits");                     /* hides the main menu letters first */
-
-    for (int i = 0; i < n; i++) {
-        const char *s = lines[i];
-        if (!s) s = (i == 5) ? L("credits_porting") : L("ending");
-        if (s[0]) writetext(s, 0, BOT_W * 0.5, BOT_H + 20 + i * 18, "credits", true, 2, true, NULL, 0);
-    }
+    credits_menu_open();
 }
 
-/* scrolls the lines up; any button (or a touch) goes back, and so does reaching the end */
 static void credits_update(u32 down) {
-    float lowest = -1000;
-    for (int id = host_first(); id; id = host_next(id)) {
-        Unit *u = MF_getunit(id);
-        if (!streq(u->className, "Letter") || !streq(u->strings[2], "credits")) continue;
-        u->y -= 0.6;
-        if (u->y > lowest) lowest = (float)u->y;
-    }
-    if ((down & (BTN_BACK | BTN_CONFIRM | KEY_START | KEY_TOUCH)) || lowest < -20) closemenu();
+    if (!credits_menu_update(down)) closemenu();
 }
 
 /* button actions: in the original these lived in the MMF event sheet */

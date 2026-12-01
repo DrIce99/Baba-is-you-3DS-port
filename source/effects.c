@@ -237,7 +237,13 @@ static void make_blob(const char *cls, double bx, double by, double sw, double s
 }
 
 
-void dotransition(void) {
+/* 3DS: the blob objects created below were moved by the MMF engine, which also set
+   TRANSITIONED; transition3ds.c does both, so dotransition() just starts it. The original body
+   is kept below for reference (dotransition_mmf). */
+void dotransition(void) { MF_loop("transition", 1); }
+
+void dotransition_mmf(void);
+void dotransition_mmf(void) {
     double sw = screenw * 0.5, sh = screenh * 0.5;
     bool fast = VI(generaldata, FASTTRANSITION) == 1;
 

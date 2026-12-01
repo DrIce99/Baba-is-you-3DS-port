@@ -13,7 +13,7 @@
    Assets.dat (UI/transition_blob.spr 128 px, transition_bigblob.spr 320 px, big ones x1.15).
    Timing and easing are a reconstruction. Drawn on the top screen (the level). */
 
-enum { T_IDLE, T_CLOSE, T_OPEN };
+enum { T_IDLE, T_CLOSE, T_HOLD, T_OPEN };
 
 #define NBLOBS (36 + 12 + 4)
 #define T_TICKS 24                       /* ticks to close, and to open */
@@ -67,6 +67,19 @@ void MF_loop(const char *name, int count) {
     if (streq(name, "transition") && state == T_IDLE) {
         if (!sprite_ui("transition_blob")) { generaldata->values[TRANSITIONED] = 1; return; }
         start(NULL);
+    } else if (streq(name, "clear")) {
+        /* the Lua calls it after clearunits(): removes what is not a unit (ending objects,
+           flowers, level particles, effects, background) */
+        static const char *cls[] = { "Flower_center", "Ending_credits", "Ending_theend",
+                                     "Ending_theend_back", "Ending_done_blob", "Level_particle",
+                                     "customsprite", "ControlIcon", "Ingame_blocked" };
+        for (int id = host_first(); id; id = host_next(id)) {
+            Unit *u = MF_getunit(id);
+            for (size_t i = 0; i < sizeof cls / sizeof cls[0]; i++)
+                if (streq(u->className, cls[i])) MF_cleanremove(id);
+        }
+        particles_clear();
+        MF_loadbackimage("");
     }
 }
 
@@ -74,10 +87,17 @@ void transition_update(void) {
     if (state == T_IDLE) return;
     if (++tick < T_TICKS) return;
     if (state == T_CLOSE) {                      /* covered: change level, then open */
-        if (has_pending) { has_pending = false; level_load(pending); }
         generaldata->values[TRANSITIONED] = 1;
-        state = T_OPEN;
+        if (has_pending) {
+            has_pending = false;
+            level_load(pending);
+            state = T_OPEN;
+        } else state = T_HOLD;                    /* MF_loop: wait for the Lua (below) */
         tick = 0;
+    } else if (state == T_HOLD) {
+        /* the Lua (ending, map clear) resets TRANSITIONED once it has changed the scene */
+        tick = T_TICKS;
+        if (VI(generaldata, TRANSITIONED) == 0) { state = T_OPEN; tick = 0; }
     } else {
         state = T_IDLE;
     }
@@ -88,7 +108,7 @@ static float ease(float t) { return t * t * (3 - 2 * t); }
 void transition_draw(void) {
     if (state == T_IDLE) return;
     float t = (float)tick / T_TICKS;
-    float cover = ease(state == T_CLOSE ? t : 1 - t);    /* 0 = open, 1 = covered */
+    float cover = state == T_HOLD ? 1 : ease(state == T_CLOSE ? t : 1 - t);   /* 0 open, 1 covered */
     float cx = TOP_W * 0.5f, cy = TOP_H * 0.5f;
     u32 col = sprites_colour(1, 0);
     const C2D_Image *small = sprite_ui("transition_blob"), *big = sprite_ui("transition_bigblob");

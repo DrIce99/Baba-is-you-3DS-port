@@ -195,7 +195,8 @@ void MF_unitbounds(int id, double *top, double *bottom) {
 
 /* destroys every object of the previous level: the original engine did it with MF_loop("clear") */
 void objects_clear_level(void) {
-    static const char *keep[] = { "Generaldata", "Generaldata2", "Spritedata", "Editor", "Editor2" };
+    static const char *keep[] = { "Generaldata", "Generaldata2", "Spritedata", "Editor", "Editor2",
+                                  "Enddata", "Introdata" };   /* sequences3ds.c */
     for (int id = host_first(); id; id = host_next(id)) {
         Unit *u = MF_getunit(id);
         bool system = false;
@@ -234,7 +235,7 @@ void MF_win(void) {
 }
 void MF_bonus(void) { host_bonus = true; }
 void MF_restart(void) { host_restart_req = true; }
-void MF_end(int a, int b) { (void)a; (void)b; host_end = true; }
+/* MF_end(): sequences3ds.c */
 void MF_alert(const char *msg) { host_log(msg); }
 void MF_print(const char *msg) { host_log(msg); }
 void MF_log(const char *key) { (void)key; }
@@ -247,7 +248,22 @@ bool MF_unfinished(void) { return false; }
    reconstruction (half the remaining distance per tick, then snap at 7). */
 #define SLIDE_TICKS 7
 
+static void slide_step(HostObj *o);
+
+/* also keeps u->x / u->y on the drawn tile centre (screen pixels), as the MMF did: the intro
+   places its flowers there */
+static void screen_pos(HostObj *o) {
+    float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
+    o->u.x = Xoffset + (o->px + 0.5f) * ts;
+    o->u.y = Yoffset + (o->py + 0.5f) * ts;
+}
+
 static void slide(HostObj *o) {
+    slide_step(o);
+    screen_pos(o);
+}
+
+static void slide_step(HostObj *o) {
     Unit *u = &o->u;
     float tx = (float)u->values[XPOS], ty = (float)u->values[YPOS];
     if (!o->placed) { o->px = tx; o->py = ty; o->placed = true; }   /* first seen: in place */

@@ -333,6 +333,20 @@ static void init_tiles(void) {
         }
         sm_set(&tileslist, d->cls, t);
     }
+
+    /* blossom: the ending turns every word into one (doconvert_unit(..., "blossom")), but it is
+       not in the tile list of the provided scripts (it was an MMF object). Added here, drawn
+       with the flower sprite in pink, so that the conversion and the flight to the flower work. */
+    TileData *bl = calloc(1, sizeof *bl);
+    snprintf(bl->name, STRLEN, "blossom");
+    snprintf(bl->sprite, STRLEN, "flower");
+    snprintf(bl->unittype, STRLEN, "object");
+    bl->sprite_in_root = true;
+    bl->tiling = -1;
+    bl->type = 0;
+    bl->layer = 20;
+    bl->colour = (ColourPair){ 4, 2, true };
+    sm_set(&tileslist, "blossom", bl);
 }
 
 /* ======================= operators ======================= */

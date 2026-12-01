@@ -74,6 +74,7 @@ void input_update(void) {
     hidTouchRead(&tp);
 
     if (transition_active()) return;    /* level changing behind the blobs */
+    if (sequences_active()) return;     /* intro / ending: they read the buttons they need */
     if (in_game()) game_input(down, held, &tp);
     else menu3ds_update(down, held, &tp);
 }
