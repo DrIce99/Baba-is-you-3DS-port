@@ -475,13 +475,37 @@ static void draw_ui(bool top_screen) {
     }
 }
 
+/* undo/restart tooltip (undotooltip() in menu.c): created in game-screen coordinates (screenw =
+   320, top centre); drawn at the top of the upper screen, re-centred to 400 px, outside the
+   level view (does not rotate or scroll). Icons via draw_control_icon(), the "undo"/"restart"
+   words are the customsprites button_undo_0 / button_restart_0, scaled like the 16 px tiles. */
+static void draw_undotooltip(void) {
+    float dx = (float)(TOP_W - screenw) * 0.5f;
+    int wobble = sprites_wobble_frame();
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (!u->visible || !streq(u->strings[2], "UndoTooltip")) continue;
+        if (streq(u->className, "ControlIcon")) {
+            draw_control_icon(u->strings[BUTTONNAME], (float)u->x + dx, (float)u->y, 16);
+        } else if (streq(u->className, "customsprite") && u->strings[CUSTOMSPRITE_NAME][0]) {
+            char name[USTRLEN + 8];
+            snprintf(name, sizeof name, "%s_%d", u->strings[CUSTOMSPRITE_NAME], wobble);
+            const C2D_Image *img = sprite_named(name, u->flags[CUSTOMSPRITE_ROOT] ? true : false);
+            HostObj *o = host_obj(id);
+            float sc = BASE_TILE / 24.0f;
+            /* XPOS/YPOS: centre of the word, 1.6 tiles right of its button */
+            if (img) sprites_draw(img, (float)u->values[XPOS] + dx, (float)u->values[YPOS], sc, COL(o->c1, o->c2), 0.9f);
+        }
+    }
+}
+
 void render_frame(void) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TextBufClear(tbuf);
 
     C2D_TargetClear(top, COL(0, 4));
     C2D_SceneBegin(top);
-    if (in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) draw_level();
+    if (in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) { draw_level(); draw_undotooltip(); }
     else draw_ui(true);                       /* menus: top-screen elements (e.g. save slots) */
     transition_draw();
 

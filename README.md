@@ -494,7 +494,26 @@ All'avvio deve comparire:
     colore `edge` (1,0), sopra lo sfondo e sotto gli oggetti; ruota con il livello.
   - [ ] Test su Azahar: attivare la griglia dalle impostazioni, controllare l'allineamento con
     gli oggetti e la leggibilità (colore da confrontare con l'originale).
-- [ ] **Tooltip undo/restart** (`undotooltip`), mostrato dall'engine dopo che il giocatore muore.
+- [x] **Tooltip undo/restart** (`undotooltip`), mostrato dall'engine dopo che il giocatore muore.
+  - Logica presa dagli eventi MMF nell'eseguibile (valori di `generaldata2`): `UNDOTOOLTIPTIMER`
+    torna a 0 mentre si gioca con uno YOU (`MODE` 0, `NOPLAYER` 0) e conta i tick senza; a
+    **160 tick** (~2,7 s) `UNDOTOOLTIP` = 1 e `undotooltip(1)`; quando torna sotto 160 (uno YOU
+    ricompare, es. dopo un undo) `undotooltip(0)`. In `main3ds.c` (`undotooltip_update()`),
+    azzerato a ogni caricamento di livello.
+  - Sulle mappe (`leveltype` 1) non conta mai: non c'è uno YOU (solo il cursore) e il suggerimento
+    compariva sulla mappa. L'evento MMF faceva anche un confronto di stringhe non decodificato
+    prima di contare, quasi certamente lo stesso controllo.
+  - `MF_loadsprite()` (in `objects3ds.c`, tolto da `stubs3ds.c`) salva il nome dello sprite
+    nell'oggetto `customsprite`: qui `button_undo_0` / `button_restart_0` (le parole "undo" e
+    "restart", 48×24, già in `Data/Sprites`).
+  - Disegno (`draw_undotooltip()`): le coordinate sono dello schermo di gioco (320 px, in alto al
+    centro); disegnato in alto sullo schermo superiore, ricentrato sui 400 px, fuori dalla vista
+    del livello (non ruota e non scorre). Icone B e Y con `draw_control_icon()`.
+  - Le particelle "glow" che `undotooltip()` crea attorno ai pulsanti usano coordinate di schermo
+    convertite in caselle: compaiono nel posto sbagliato (piccola imprecisione, da sistemare se si
+    nota).
+  - [ ] Test su Azahar: distruggere l'unico YOU (es. `BABA IS YOU` rotto o Baba nella lava),
+    aspettare ~3 s → compaiono B "undo" e Y "restart"; undo → spariscono.
 
 ## 5. Sequenze di intro e finale (P2)
 

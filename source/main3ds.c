@@ -250,6 +250,28 @@ void game_restart(bool force) {
     level_load(generaldata->strings[CURRLEVEL]);
 }
 
+/* Undo/restart tooltip. From the MMF events in the executable (generaldata2 values):
+   UNDOTOOLTIPTIMER goes back to 0 while playing with a YOU (MODE 0, NOPLAYER 0) and counts the
+   ticks without one; at exactly 160 (~2.7 s) UNDOTOOLTIP = 1 and undotooltip(1) shows the undo
+   and restart buttons; when the timer drops below 160 again (a YOU is back, e.g. after undo)
+   undotooltip(0) removes them. */
+static void undotooltip_update(void) {
+    double *t = &generaldata2->values[UNDOTOOLTIPTIMER];
+    /* maps (leveltype 1) have no YOU, only the cursor: never count there. The MMF event also
+       compared a string (not decoded) before counting, most likely this same check. */
+    bool map = VI(editor, LEVELTYPE) == 1;
+    if (map || (VI(generaldata, MODE) == 0 && VI(generaldata2, NOPLAYER) == 0)) *t = 0;
+    else if (VI(generaldata2, NOPLAYER) == 1 && *t < 1000) *t += 1;
+
+    if ((int)*t == 160 && VI(generaldata2, UNDOTOOLTIP) != 1) {
+        generaldata2->values[UNDOTOOLTIP] = 1;
+        undotooltip(1);
+    } else if (*t < 160 && VI(generaldata2, UNDOTOOLTIP) == 1) {
+        generaldata2->values[UNDOTOOLTIP] = 0;
+        undotooltip(0);
+    }
+}
+
 /* play time in seconds, as the original engine did (save group = world, key "time") */
 static void track_playtime(void) {
     static int frames;
@@ -285,6 +307,7 @@ int main(void) {
             particles_update();
             levelparticles_update();
             positions_update();
+            undotooltip_update();
         }
         objects_gc();
         render_frame();

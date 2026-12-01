@@ -292,3 +292,14 @@ void positions_update(void) {
     }
     il_free(&cur);
 }
+
+/* ---- custom sprites ----
+   MF_loadsprite() gives an object ("customsprite") a sprite of Data/Sprites by name, e.g.
+   "button_undo_0" for the undo tooltip: files <name>_<wobble>.spr. The name is kept in
+   strings[CUSTOMSPRITE_NAME]; render3ds.c draws it. */
+void MF_loadsprite(int id, const char *name, int frame, bool root) {
+    (void)frame;                         /* the frame is already part of the name ("_0") */
+    Unit *u = MF_getunit(id);
+    snprintf(u->strings[CUSTOMSPRITE_NAME], USTRLEN, "%s", name);
+    u->flags[CUSTOMSPRITE_ROOT] = root;
+}

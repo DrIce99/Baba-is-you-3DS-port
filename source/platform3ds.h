@@ -92,6 +92,8 @@ void storage_erase(const char *savefile);
 
 /* objects3ds.c */
 #define ID_BASE 16
+#define CUSTOMSPRITE_NAME 5              /* customsprite: strings[] with the MF_loadsprite() name */
+#define CUSTOMSPRITE_ROOT 11             /* customsprite: flags[] = sprite in Data/Sprites only */
 /* px, py: drawn position in tiles, sliding towards XPOS/YPOS (positions_update) */
 typedef struct HostObj { Unit u; int c1, c2; bool alive, pending, top, placed; float px, py; } HostObj;
 HostObj *host_obj(int id);

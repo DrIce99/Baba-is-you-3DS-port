@@ -10,7 +10,7 @@ void MF_animframe(int id, int f) { (void)id; (void)f; }
 void MF_changesprite(int id, const char *s, bool r) { (void)id; (void)s; (void)r; }
 void MF_restoredefaults(int id, const char *s, bool r) { (void)id; (void)s; (void)r; }
 void MF_defaultsprite(int id, int a, int i, const char *k) { (void)id; (void)a; (void)i; (void)k; }
-void MF_loadsprite(int id, const char *n, int f, bool r) { (void)id; (void)n; (void)f; (void)r; }
+/* MF_loadsprite(): objects3ds.c */
 /* MF_loadbackimage(), MF_movebackimage(): render3ds.c */
 void MF_gateeffect(int id, double a, int t) { (void)id; (void)a; (void)t; }
 /* MF_setart(): level3ds.c */
