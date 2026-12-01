@@ -86,11 +86,13 @@ void storage_erase(const char *savefile);
 
 /* objects3ds.c */
 #define ID_BASE 16
-typedef struct HostObj { Unit u; int c1, c2; bool alive, pending, top; } HostObj;
+/* px, py: drawn position in tiles, sliding towards XPOS/YPOS (positions_update) */
+typedef struct HostObj { Unit u; int c1, c2; bool alive, pending, top, placed; float px, py; } HostObj;
 HostObj *host_obj(int id);
 int  host_first(void);
 int  host_next(int id);
 void objects_gc(void);
+void positions_update(void);             /* once per frame during play: smooth movement */
 void objects_clear_ui(void);
 void objects_clear_level(void);
 void map_resize(int w, int h);

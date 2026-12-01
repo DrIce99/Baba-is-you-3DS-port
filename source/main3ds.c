@@ -282,6 +282,7 @@ int main(void) {
             particles_effects();
             particles_update();
             levelparticles_update();
+            positions_update();
         }
         objects_gc();
         render_frame();

@@ -245,7 +245,9 @@ static void draw_level(void) {
     for (int i = 0; i < n; i++) {
         Unit *u = list[i];
         HostObj *o = host_obj(u->fixed);
-        float x = Xoffset + u->values[XPOS] * ts, y = Yoffset + u->values[YPOS] * ts;
+        /* drawn position: slides towards XPOS/YPOS (positions_update) */
+        float x = Xoffset + (o->placed ? o->px : (float)u->values[XPOS]) * ts;
+        float y = Yoffset + (o->placed ? o->py : (float)u->values[YPOS]) * ts;
         float depth = 0.2f + i * 0.0001f;
 
         if (streq(u->className, "level")) { draw_level_icon(u, x, y, ts, wobble); continue; }
@@ -297,7 +299,9 @@ static void draw_level(void) {
     for (int i = 0; i < cur.count; i++) {
         Unit *c = MF_getunit(cur.data[i]);
         if (!c->visible) continue;
-        draw_cursor(Xoffset + c->values[XPOS] * ts, Yoffset + c->values[YPOS] * ts, ts, wobble);
+        HostObj *co = host_obj(cur.data[i]);
+        float cx = (co && co->placed) ? co->px : (float)c->values[XPOS], cy = (co && co->placed) ? co->py : (float)c->values[YPOS];
+        draw_cursor(Xoffset + cx * ts, Yoffset + cy * ts, ts, wobble);
     }
     il_free(&cur);
 }

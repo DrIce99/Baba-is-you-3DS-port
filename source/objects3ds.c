@@ -234,3 +234,38 @@ void MF_alert(const char *msg) { host_log(msg); }
 void MF_print(const char *msg) { host_log(msg); }
 void MF_log(const char *key) { (void)key; }
 bool MF_unfinished(void) { return false; }
+/* ---- smooth movement ----
+   In the original the MMF moved each object's drawn position towards its tile, counting
+   POSITIONING up each tick: update() and undo set it to 0 when an object changes tile, objects
+   that must not slide are created with 20 (new objects, edges) and the map cursor after an undo
+   and DONE objects get 7. So: slide while POSITIONING < 7, in place from 7 on. The curve is a
+   reconstruction (half the remaining distance per tick, then snap at 7). */
+#define SLIDE_TICKS 7
+
+static void slide(HostObj *o) {
+    Unit *u = &o->u;
+    float tx = (float)u->values[XPOS], ty = (float)u->values[YPOS];
+    if (!o->placed) { o->px = tx; o->py = ty; o->placed = true; }   /* first seen: in place */
+    if (u->values[POSITIONING] < SLIDE_TICKS) {
+        u->values[POSITIONING] += 1;
+        if (u->values[POSITIONING] >= SLIDE_TICKS) { o->px = tx; o->py = ty; return; }
+        o->px += (tx - o->px) * 0.5f;
+        o->py += (ty - o->py) * 0.5f;
+    } else {
+        o->px = tx; o->py = ty;
+    }
+}
+
+void positions_update(void) {
+    for (int i = 0; i < units.count; i++) {
+        HostObj *o = host_obj(units.items[i]->fixed);
+        if (o) slide(o);
+    }
+    IntList cur = {0};
+    MF_getmapcursor(&cur);
+    for (int i = 0; i < cur.count; i++) {
+        HostObj *o = host_obj(cur.data[i]);
+        if (o) slide(o);
+    }
+    il_free(&cur);
+}

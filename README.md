@@ -417,8 +417,23 @@ All'avvio deve comparire:
     breve pausa su Old 3DS. Se serve: caricare un solo fotogramma o usare un formato a 16 bit.
   - [ ] Test su Azahar: mappa principale (isola sotto i livelli e i sentieri, allineata alla
     griglia), fluidità del ritorno alla mappa.
-- [ ] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
+- [x] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
       interpolare `x`/`y` verso la posizione (`POSITIONING`).
+  - `POSITIONING` è un contatore che il Lua imposta e l'engine MMF faceva avanzare: 0 quando un
+    oggetto cambia casella (`update()`, undo), 20 per gli oggetti che non devono scorrere (nuovi,
+    bordi), 7 per il cursore della mappa dopo un undo e per gli oggetti DONE. Quindi: scorre
+    finché `POSITIONING < 7`, poi è fermo. L'evento MMF che muove gli oggetti non è stato trovato
+    nell'eseguibile: la curva è ricostruita (metà della distanza rimasta per tick, a 7 si ferma
+    sulla casella, ~0,1 s).
+  - `positions_update()` in `objects3ds.c`, a ogni fotogramma durante il gioco, per le unità e il
+    cursore della mappa; la posizione disegnata (`px`, `py` in caselle) sta in `HostObj`, così
+    `XPOS`/`YPOS` restano quelle logiche. Un oggetto visto per la prima volta (caricamento,
+    restart, oggetti ricreati dall'undo) viene messo subito al suo posto. `draw_level()` usa
+    `px`/`py` per oggetti, icone dei livelli e cursore.
+  - Particelle, croci delle regole bloccate e icone dei tutorial usano ancora la casella logica
+    (compaiono già nella posizione finale).
+  - [ ] Test su Azahar: movimento, spinte in fila, FALL, TELE (anche il teletrasporto scorre: da
+    confrontare con l'originale), undo (scorre all'indietro), cursore della mappa.
 - [ ] **Oggetti FLOAT**: piccolo spostamento verso l'alto/ondeggiamento.
 - [ ] **Rotazione del livello** (`LEVEL IS UP/LEFT/RIGHT`, `MF_levelrotation`) e
       scorrimento (`LEVEL IS MOVE/FALL`, `MF_scrollroom`).
