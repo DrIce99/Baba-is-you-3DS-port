@@ -116,6 +116,16 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
     (log `DIAG map clear 177level`), poi alla mappa principale: i sentieri intorno all'icona
     del lago devono comparire in sequenza.
 - [ ] **Bonus** (`MF_bonus` → `host_bonus`): salvare `<mondo>_bonus` → `total`.
+  - ✅ `game_turn()` ora legge `host_bonus` (prima non lo leggeva nessuno): salva
+    `<mondo>_bonus` → `<livello> = 1` e incrementa `total` una sola volta per livello, subito
+    alla raccolta (undo o restart non lo tolgono; raccoglierlo di nuovo non conta doppio).
+    Log `DIAG bonus`.
+  - ✅ Dati: BONUS compare in 3 livelli, "a prize well earned" (`294level`), "orb" (`306level`)
+    e "?" (`78level`), che hanno anche WIN; l'unico cancello di tipo 3 (`304level`) ne richiede 3.
+  - [ ] Da confermare: la chiave per livello dentro `<mondo>_bonus` è una scelta del port
+    (l'MMF originale non è disponibile); conta solo che `total` sia corretto.
+  - [ ] Test su Azahar: raccogliere il bonus, fare undo e raccoglierlo di nuovo → il totale nel
+    menu di pausa sale di 1 sola unità.
 - [ ] **Conversione dei livelli** (`LEVEL IS X`): `MF_levelconversion()` è uno stub;
       collegare `handleconvertedlevels()`.
 - [ ] **Icone dei livelli**: sostituire i quadrati con gli sprite indicati in `[icons]` del

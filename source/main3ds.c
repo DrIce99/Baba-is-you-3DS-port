@@ -144,6 +144,23 @@ void game_turn(int keyid) {
     command(keyid, names[keyid], 1);   /* movecommand() + MF_update() */
     objects_gc();
 
+    /* BONUS collected: counted once per level in <world>_bonus (key = level file, as the prize/clears
+       groups use "total"). Saved immediately, so a later undo or restart doesn't take it back.
+       <world>_bonus.total is read by gates (gate type 3) and by the pause menu. */
+    if (host_bonus) {
+        host_bonus = false;
+        const char *world = generaldata->strings[WORLD];
+        char grp[USTRLEN], v[16];
+        snprintf(grp, sizeof grp, "%s_bonus", world);
+        if (atoi(MF_read("save", grp, generaldata->strings[CURRLEVEL])) != 1) {
+            MF_store("save", grp, generaldata->strings[CURRLEVEL], "1");
+            snprintf(v, sizeof v, "%d", atoi(MF_read("save", grp, "total")) + 1);
+            MF_store("save", grp, "total", v);
+            storage_flush();
+            babalog("DIAG bonus %s, total %s", generaldata->strings[CURRLEVEL], v);
+        }
+    }
+
     if (host_won) {
         host_won = false;
         const char *world = generaldata->strings[WORLD];
