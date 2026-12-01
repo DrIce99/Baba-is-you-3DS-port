@@ -32,8 +32,28 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
 - [ ] Togliere i log di diagnostica (cercare `DIAG` in `blocks.c`, `level3ds.c`,
       `objects3ds.c`) quando tutto funziona.
 - [ ] Verificare l'ordine delle operazioni di fine turno in `MF_update()` (ricostruito,
-      non presente negli script originali): `block` → `fallblock` → `levelblock` → `code` →
-      `findplayer` → `newundo`. Testare livelli con FALL, MORE, MAKE, TELE, conversioni.
+      non presente negli script originali). Testare livelli con FALL, MORE, MAKE, TELE, conversioni.
+  - ✅ La fine di `movecommand()` corrisponde al Lua: `doupdate` → `code` → `conversion` →
+    `doupdate` → `code` → `moveblock` (SHIFT, TELE, FOLLOW).
+  - ✅ Corretto: dopo `fallblock` mancava un controllo, quindi un oggetto caduto su una
+    bandiera/lava/teschio veniva risolto solo all'input successivo. Ora l'ordine è
+    `block(false)` → `fallblock` → **`block(true)`** → `levelblock` → `code` → `findplayer` →
+    `newundo`. `block(true)` è il passaggio ridotto già presente nel codice (solo distruzione e
+    WIN, senza MORE/MAKE/DONE/HIDE) che non veniva mai chiamato.
+  - [ ] Test su Azahar. Livelli più semplici per ogni meccanica (trovati analizzando i `.l`):
+
+    | Meccanica | Livelli |
+    |---|---|
+    | FALL | `293level` "huh?", `291level` "avalanche", `80level` "please hold my key" |
+    | MORE | `110level` "lava flood", `60level` "lonely sight", `14level` "the very locked hallway" |
+    | MAKE | `94level` "thicket", `300level` "cannon", `86level` "lift" |
+    | TELE | `297level` "mutual feelings", `175level` "broken", `194level` "haunt" |
+
+    Casi da provare: oggetto FALL che atterra su WIN (vittoria nello stesso turno), su
+    DEFEAT/SINK/HOT (distrutto subito); supporto distrutto sotto un oggetto FALL; MORE che si
+    espande ogni turno; MAKE che crea oggetti una volta per turno.
+  - [ ] Questi livelli sono avanzati: serve un modo per caricarli direttamente
+    (es. selettore di livello di debug), altrimenti vanno raggiunti giocando.
 - [ ] Verificare undo dopo conversioni (`X IS Y`) e dopo `MAKE`.
 
 ## 2. Mappa e progressione (P1/P2)

@@ -103,10 +103,14 @@ void game_to_main(void) {
 
 /* --- turn resolution ---
    In the original, the MMF event sheet ran these steps after command(); they are not in the Lua
-   scripts, so this order is a reconstruction (movement -> interactions -> level rules -> undo frame). */
+   scripts, so this order is a reconstruction (movement -> interactions -> level rules -> undo frame).
+   block(true) is the reduced pass (destruction + WIN only, no MORE/MAKE/DONE/HIDE): after FALL it
+   resolves what the falling objects landed on in the same turn (falling onto a flag wins, onto
+   lava/skull destroys), instead of waiting for the next input. */
 void MF_update(void) {
     block(false);
     fallblock(NULL);
+    block(true);
     levelblock();
     code();
     findplayer();
