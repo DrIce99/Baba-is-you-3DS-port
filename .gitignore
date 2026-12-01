@@ -1,0 +1,12 @@
+# Build output (devkitPro Makefile)
+build/
+*.d
+*.o
+*.lst
+*.map
+
+# Compiled binaries
+*.elf
+*.3dsx
+*.smdh
+*.cia
