@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Extracts the game font (the MMF "Letter" object) from Assets.dat into romfs/Data/Font.
+"""Extracts MMF images that are not in Data/ from Assets.dat: the game font (the "Letter" object)
+into romfs/Data/Font and a few interface sprites into romfs/Data/UI.
 
 Assets.dat (Chowdren) starts with a table of u32 offsets, one per image. Each image is:
     i16 width, height, hotspot x, hotspot y, action x, action y
@@ -9,11 +10,13 @@ The glyphs are not contiguous (the images are interleaved with other objects), s
 below were identified by looking at them. They are 8x24 white letters (7x13 visible, hotspot in
 the centre) plus five coloured 14x24 icons used by the save-slot labels.
 
-Output: romfs/Data/Font/<code>.spr, <code> = two hex digits of the Latin-1 character
+Font: romfs/Data/Font/<code>.spr, <code> = two hex digits of the Latin-1 character
 (41.spr = 'A'), in the same SPR1 format as the other sprites (8x8 Morton tiles, top row first,
 image in the top-left corner of the power-of-two texture, ABGR, zlib). Only uppercase exists: the renderer maps lowercase onto it.
 
-    python tools/extract_font.py <game folder>/Assets.dat [romfs/Data/Font]
+UI: romfs/Data/UI/<name>.spr (see UI_IMAGES).
+
+    python tools/extract_images.py <game folder>/Assets.dat [romfs/Data]
 """
 import os
 import struct
@@ -39,6 +42,11 @@ GLYPHS = {
     1608: '\xa4',   # ¤ yellow tree: cleared maps (assumed)
     1672: '{',      # flag: game finished (assumed)
     1830: '}',      # Baba: everything done (assumed)
+}
+
+# image index -> interface sprite (the three wobble frames are 3 separate images)
+UI_IMAGES = {
+    593: 'blocked_1', 603: 'blocked_2', 606: 'blocked_3',    # red cross on words of a blocked rule
 }
 
 
@@ -108,16 +116,22 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     data = open(sys.argv[1], 'rb').read()
-    outdir = sys.argv[2] if len(sys.argv) > 2 else os.path.join('romfs', 'Data', 'Font')
-    os.makedirs(outdir, exist_ok=True)
+    datadir = sys.argv[2] if len(sys.argv) > 2 else os.path.join('romfs', 'Data')
+    fontdir, uidir = os.path.join(datadir, 'Font'), os.path.join(datadir, 'UI')
+    os.makedirs(fontdir, exist_ok=True)
+    os.makedirs(uidir, exist_ok=True)
     offsets = struct.unpack_from(f'<{IMAGE_COUNT}I', data, IMAGE_TABLE)
     if offsets[0] != 12200 or any(a >= b for a, b in zip(offsets, offsets[1:])):
         sys.exit('unexpected image table: different Assets.dat version (indices would be wrong)')
     for k, ch in sorted(GLYPHS.items(), key=lambda kv: kv[1]):
         w, h, rgba = read_image(data, offsets, k)
-        with open(os.path.join(outdir, f'{ord(ch):02x}.spr'), 'wb') as f:
+        with open(os.path.join(fontdir, f'{ord(ch):02x}.spr'), 'wb') as f:
             f.write(make_spr(w, h, rgba))
-    print(f'{len(GLYPHS)} glyphs written to {outdir}')
+    for k, name in UI_IMAGES.items():
+        w, h, rgba = read_image(data, offsets, k)
+        with open(os.path.join(uidir, name + '.spr'), 'wb') as f:
+            f.write(make_spr(w, h, rgba))
+    print(f'{len(GLYPHS)} glyphs written to {fontdir}, {len(UI_IMAGES)} images to {uidir}')
 
 
 if __name__ == '__main__':

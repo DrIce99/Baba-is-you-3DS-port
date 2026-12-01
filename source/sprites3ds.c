@@ -167,6 +167,20 @@ const C2D_Image *sprite_glyph(unsigned char c) {
     return glyphs[c] ? &glyphs[c]->img : NULL;
 }
 
+/* Interface sprites extracted from Assets.dat (Data/UI/<name>.spr, tools/extract_images.py),
+   e.g. blocked_1..3. Few and small: kept for the whole session like the glyphs. */
+const C2D_Image *sprite_ui(const char *name) {
+    static StrMap uicache;
+    char path[USTRLEN * 2];
+    snprintf(path, sizeof path, ROMFS_DIR "Data/UI/%s.spr", name);
+    SpriteTex *s = sm_get(&uicache, path);
+    if (!s) {
+        s = spr_load(path);
+        sm_set(&uicache, path, s ? s : MISSING);
+    }
+    return s == MISSING ? NULL : &s->img;
+}
+
 static void free_sprite(void *p) {
     SpriteTex *s = p;
     if (!s || s == MISSING) return;

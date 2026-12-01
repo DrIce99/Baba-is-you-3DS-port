@@ -212,6 +212,24 @@ static void draw_level(void) {
     }
     free(list);
 
+    /* blocked rules: red cross on each word of a rule cancelled by "never" (ruleblockeffect(),
+       rebuilt by every code()). Position of the word when the rules were last parsed. */
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (!u->visible || !streq(u->className, "Ingame_blocked")) continue;
+        HostObj *o = host_obj(id);
+        float cx = Xoffset + u->values[XPOS] * ts + ts * 0.5f, cy = Yoffset + u->values[YPOS] * ts + ts * 0.5f;
+        char name[16];
+        snprintf(name, sizeof name, "blocked_%d", wobble);
+        const C2D_Image *img = sprite_ui(name);
+        if (img) sprites_draw(img, cx, cy, scale, COL(o->c1, o->c2), 0.8f);
+        else {                                             /* image not extracted: plain cross */
+            float r = ts * 0.4f, th = ts >= 16 ? 2 : 1;
+            C2D_DrawLine(cx - r, cy - r, COL(o->c1, o->c2), cx + r, cy + r, COL(o->c1, o->c2), th, 0.8f);
+            C2D_DrawLine(cx - r, cy + r, COL(o->c1, o->c2), cx + r, cy - r, COL(o->c1, o->c2), th, 0.8f);
+        }
+    }
+
     /* tutorial button icons (level specials "controls,<action>"): created by handlespecial() at
        the tile centre, in top-screen coordinates. At least 16 px so the letter stays readable. */
     for (int id = host_first(); id; id = host_next(id)) {

@@ -298,7 +298,7 @@ All'avvio deve comparire:
     z né cifre): è l'oggetto MMF `Letter`, dentro **`Assets.dat`**. Formato trovato: tabella di
     1864 offset u32 a `3728` (subito prima di quella dei suoni), ogni immagine = `i16 w, h,
     hotspot x/y, action x/y`, `u32`, `u32 dimensione compressa` + blocco **LZ4** → RGBA8.
-  - `python tools/extract_font.py <cartella del gioco>/Assets.dat` → `romfs/Data/Font/<hex>.spr`
+  - `python tools/extract_images.py <cartella del gioco>/Assets.dat` → `romfs/Data/Font/<hex>.spr`
     (61 glifi, `41.spr` = `A`; stesso formato `.spr` degli sprite; cartella in `.gitignore`).
     I glifi non sono contigui nel file: gli indici sono stati riconosciuti a vista e sono nella
     tabella `GLYPHS` dello script.
@@ -333,8 +333,19 @@ All'avvio deve comparire:
     3 "out of reach" (B), 7 "catch the thief!" e 10 "affection" (A), mappa 106 (croce e A).
   - `UndoTooltip` (icone di undo/restart dopo la morte) resta scollegato: è la voce
     "Tooltip undo/restart" più sotto.
-- [ ] **Regole bloccate**: disegnare la croce sulle parole delle regole annullate
+- [x] **Regole bloccate**: disegnare la croce sulle parole delle regole annullate
       (oggetti `Ingame_blocked`).
+  - Gli oggetti esistevano già: `code()` li cancella e `ruleblockeffect()` li ricrea su ogni parola
+    di una regola con la condizione `never` (es. `BABA IS YOU` annullata da `BABA IS NOT YOU`).
+    Mancava solo il disegno: `draw_level()` li disegna sopra le parole, nel colore UI `blocked`
+    (2,2: rosso), con il fotogramma di ondeggiamento corrente.
+  - La croce è un'immagine MMF: trovata in `Assets.dat` cercando le immagini con i pixel sulle
+    diagonali → 593, 603, 606 (24×24, tre fotogrammi). Lo script, rinominato
+    **`tools/extract_images.py`**, estrae ora anche le immagini di interfaccia (tabella
+    `UI_IMAGES`) in `romfs/Data/UI/<nome>.spr` (in `.gitignore`); `sprite_ui()` le carica una volta
+    sola. Senza i file disegna una croce con due linee.
+  - [ ] Test su Azahar: in un livello con NOT, formare `X IS NOT Y` mentre esiste `X IS Y`
+    → croce rossa sulle tre parole di `X IS Y`; spezzare il NOT → la croce sparisce.
 - [ ] **Particelle** (`MF_particles`, `MF_particle`, `doparticles`): vittoria, distruzione,
       fumo, TELE, effetti WIN/BEST/HOT/SLEEP (`doeffect`).
 - [ ] **Particelle del livello** (`levelparticles`: neve, bolle, nuvole…).
@@ -373,6 +384,12 @@ All'avvio deve comparire:
 - [ ] Valutare una **modalità a due schermi** per i livelli alti: righe superiori sullo
       schermo di sopra, inferiori su quello di sotto (sacrificando il pannello regole).
 - [ ] Bordo del livello: usare lo sprite del bordo invece del colore pieno.
+
+- [ ] **Sovrapposizioni** (segnalato durante il test delle icone dei tutorial): organizzare
+      meglio dove compaiono pulsanti, icone dei comandi e selezioni, in modo che non si coprano
+      a vicenda né coprano il livello (es. icone dei tutorial ingrandite a 16 px rispetto a
+      caselle da ~12 px, cursore della mappa, etichette). Da progettare insieme alla scala degli
+      sprite e ai livelli grandi (voci sopra).
 
 ### Schermo inferiore (320×240): informazioni e comandi
 - [ ] **Pannello regole**: ora mostra solo "X is Y" senza condizioni. Usare il formato di
