@@ -23,7 +23,7 @@ void MF_loadsprite(int id, const char *n, int f, bool r) { (void)id; (void)n; (v
 void MF_loadbackimage(const char *s) { (void)s; }
 void MF_movebackimage(double x, double y) { (void)x; (void)y; }
 void MF_gateeffect(int id, double a, int t) { (void)id; (void)a; (void)t; }
-void MF_setart(int id, const char *t) { (void)id; (void)t; }
+/* MF_setart(): level3ds.c */
 void MF_hack_removecredit(const char *n) { (void)n; }
 void MF_hack_movecredit(const char *n, const char *a, const char *b, int d) { (void)n; (void)a; (void)b; (void)d; }
 

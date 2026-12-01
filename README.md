@@ -150,9 +150,32 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
     l'oggetto; uscire e rientrare nella mappa → la conversione resta.
 - [ ] **Icone dei livelli**: sostituire i quadrati con gli sprite indicati in `[icons]` del
       `.ld`, e gli stili di `VISUALSTYLE` (numeri, lettere, puntini, icona).
-- [ ] **Sprite del cursore** della mappa (ora è un contorno rosa).
-- [ ] **Nome del livello sotto il cursore**, mostrato sullo schermo inferiore.
+  - ✅ `draw_level_icon()` (`render3ds.c`): sfondo con lo sprite `default_1..3` (ondeggia con
+    il wobble) nel colore del livello (`COLOUR`, `CLEARCOLOUR` se completato, grigio se bloccato);
+    sopra, in scuro: stile 0 numero, 1 lettera (0 → a), 2 puntini; stile -1 disegna da solo lo
+    sprite `[icons] <n>file` della mappa (`icon_lake_1`, …). Nuovo `sprite_named()`
+    (`sprites3ds.c`) per gli sprite `<nome>.spr` senza fotogramma.
+  - [ ] Interpretazione da verificare col gioco originale: stile 2 usa `number` 0–9 come 1–10
+    puntini; `number = 10` (18 casi, solo livelli speciali come `304level`, `203level`, "?")
+    è disegnato come un puntino solo. Numeri e lettere usano ancora il font di sistema (sezione 4).
+- [x] **Sprite del cursore** della mappa (ora è un contorno rosa).
+  - Lo sprite originale del selettore è un asset MMF, non presente in `Data/`: ora sono quattro
+    angoli nel colore del cursore che pulsano col wobble (`draw_cursor()`), al posto del contorno.
+- [x] **Nome del livello sotto il cursore**, mostrato sullo schermo inferiore.
+  - `map_cursor_info()` (`level3ds.c`): identificativo (numero, lettera, "extra N", oppure il
+    `mapid` del `.ld` come "?" e "???") e nome, sopra l'elenco delle regole. Letto dal `.ld` solo
+    quando il cursore passa su un altro livello. Funziona anche sulle icone convertite (`LEVEL IS X`).
 - [ ] Livelli speciali: `305level` (galleria, `MF_setart`), livelli "best" e "?".
+  - ✅ Galleria: `MF_setart()` non è più uno stub; la didascalia dell'immagine scelta con
+    `IMAGE IS ONE`, … compare sullo schermo inferiore. Le immagini non fanno parte dei dati
+    copiati in `romfs/` (non c'è una cartella con le illustrazioni), quindi si vede solo il testo.
+  - ✅ "?" e "???": nessuna logica speciale, l'identificativo viene dal `mapid` del `.ld`
+    (gestito da `getlevelid()` e dal nome sotto il cursore).
+  - [ ] "best": l'unico trattamento è l'effetto di particelle di BEST (`doeffect`), che rientra
+    nelle particelle della sezione 4.
+- [ ] Test su Azahar (sezione 2): icone con sfondo che ondeggia, numeri/lettere/puntini leggibili
+  alla scala della mappa (~12 px), icone delle aree sulla mappa principale, cursore, nome sotto
+  il cursore, didascalie nella galleria.
 
 ## 3. Audio (P2)
 

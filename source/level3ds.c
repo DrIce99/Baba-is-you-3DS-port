@@ -294,6 +294,61 @@ void MF_savepath(int id, int value) {
     MF_store("save", generaldata->strings[WORLD], key, v);
 }
 
+/* ======================= bottom-screen info ======================= */
+/* Map: id ("3", "b", "extra 2", or the .ld mapid such as "?" / "???") and name of the level under
+   the cursor. Cached per unit: the level's .ld is read only when the cursor reaches another level. */
+bool map_cursor_info(char *id, size_t idn, char *name, size_t namen) {
+    static int lastunit;
+    static char cid[USTRLEN], cname[USTRLEN];
+    if (VI(editor, LEVELTYPE) != 1) return false;
+
+    IntList c = {0}, here = {0};
+    MF_getmapcursor(&c);
+    if (c.count == 0) { il_free(&c); return false; }
+    Unit *cu = MF_getunit(c.data[0]);
+    findallhere(VI(cu, XPOS), VI(cu, YPOS), 0, false, &here);
+    il_free(&c);
+
+    Unit *lv = NULL;
+    for (int i = 0; i < here.count; i++) {
+        Unit *u = MF_getunit(here.data[i]);
+        if (u->strings[U_LEVELFILE][0] && VI(u, COMPLETED) >= 1) lv = u;   /* level icon or converted object */
+    }
+    il_free(&here);
+    if (!lv) return false;
+
+    if (lv->fixed != lastunit) {
+        lastunit = lv->fixed;
+        snprintf(cname, sizeof cname, "%s", lv->strings[U_LEVELNAME]);
+
+        char path[USTRLEN * 2], mapid[USTRLEN];
+        snprintf(path, sizeof path, "Data/Worlds/%s/%s.ld", generaldata->strings[WORLD], lv->strings[U_LEVELFILE]);
+        MF_setfile("level", path);
+        snprintf(mapid, sizeof mapid, "%s", MF_read("level", "general", "mapid"));
+        snprintf(path, sizeof path, "Data/Worlds/%s/%s.ld", generaldata->strings[WORLD], generaldata->strings[CURRLEVEL]);
+        MF_setfile("level", path);
+
+        int style = VI(lv, VISUALSTYLE), num = VI(lv, VISUALLEVEL);
+        if (mapid[0]) snprintf(cid, sizeof cid, "%s", streq(mapid, "<empty>") ? "" : mapid);
+        else if (style == 0) snprintf(cid, sizeof cid, "%d", num);
+        else if (style == 1 && num >= 0 && num < 26) snprintf(cid, sizeof cid, "%c", 'a' + num);
+        else if (style == 2 && num >= 0 && num < 10) snprintf(cid, sizeof cid, "extra %d", num + 1);
+        else cid[0] = 0;                                   /* map icons: the name is enough */
+    }
+    snprintf(id, idn, "%s", cid);
+    snprintf(name, namen, "%s", cname);
+    return true;
+}
+
+/* Gallery (305level): IMAGE IS ONE ... selects an artwork. The pictures are not part of the
+   game data in romfs, so only the caption is shown, on the bottom screen. */
+static char art_caption[USTRLEN];
+void MF_setart(int id, const char *t) {
+    if (id <= 0 || !t || !t[0]) art_caption[0] = 0;
+    else snprintf(art_caption, sizeof art_caption, "image %d: %s", id, t);
+}
+const char *art_text(void) { return art_caption; }
+
 /* ======================= level conversions (LEVEL IS X) ======================= */
 /* dolevelconversions() saves, for the parent map, "<world>_<map>_convert": converts = n and
    keys 0..n-1 = "levelfile,mat1,mat2,...". The original MMF re-applied them every time the map
@@ -419,6 +474,7 @@ bool level_load(const char *name_) {
     generaldata2->values[MAPCLEAR] = 0;
     generaldata->values[IGNORE] = 0;
     gates_pending = false;
+    art_caption[0] = 0;
 
     /* 2. .ld: name and object changes (must come before units are created) */
     snprintf(path, sizeof path, "Data/Worlds/%s/%s.ld", world, name);

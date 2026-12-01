@@ -52,6 +52,8 @@ void host_log(const char *s);
 bool level_load(const char *levelname);
 bool map_enter(void);                    /* A on a map: enter the level under the cursor */
 void map_anim_update(void);              /* once per frame: drives the map unlock / gate animations */
+bool map_cursor_info(char *id, size_t idn, char *name, size_t namen);   /* level under the map cursor */
+const char *art_text(void);              /* gallery caption set by MF_setart(), "" if none */
 
 /* input3ds.c / menu3ds.c */
 void input_update(void);
@@ -85,6 +87,7 @@ void sprites_init(void);
 void sprites_new_level(void);
 u32  sprites_colour(int c1, int c2);
 const C2D_Image *sprite_for_unit(const Unit *u, int wobble);
+const C2D_Image *sprite_named(const char *name, bool root);   /* "<name>.spr", e.g. default_1, icon_lake_1 */
 int  sprites_wobble_frame(void);
 void sprites_draw(const C2D_Image *img, float cx, float cy, float scale, u32 colour, float depth);
 

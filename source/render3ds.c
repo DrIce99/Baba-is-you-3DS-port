@@ -38,19 +38,69 @@ static int cmp_zlayer(const void *a, const void *b) {
     return VI(ua, ZLAYER) - VI(ub, ZLAYER);
 }
 
-static void draw_level_icon(Unit *u, float x, float y, float ts) {
+/* VISUALSTYLE dots: number 0-9 = 1-10 dots; 10 (only used by special levels) = a single dot */
+static void draw_dots(int number, float cx, float cy, float ts, u32 col) {
+    int n = (number >= 0 && number < 10) ? number + 1 : 1;
+    int cols = n <= 5 ? n : (n + 1) / 2, rows = n <= 5 ? 1 : 2;
+    float step = ts * 0.17f, r = ts * 0.06f + 0.5f;
+    for (int i = 0; i < n; i++) {
+        int row = i / cols, c = i % cols;
+        int inrow = (row == rows - 1) ? n - row * cols : cols;
+        float dx = (c - (inrow - 1) * 0.5f) * step, dy = (row - (rows - 1) * 0.5f) * step;
+        C2D_DrawCircleSolid(cx + dx, cy + dy, 0.27f, n == 1 ? r * 1.6f : r, col);
+    }
+}
+
+/* Map level icons, as in the original:
+   VISUALSTYLE -1 = icon from [icons] of the map .ld (VISUALLEVEL = index), drawn on its own;
+   otherwise the "default" blob in the level colour with, on top, 0 = number, 1 = letter, 2 = dots. */
+static void draw_level_icon(Unit *u, float x, float y, float ts, int wobble) {
     int st = VI(u, COMPLETED);
     if (st <= 0) return;                                  /* hidden */
-    const char *col = st >= 3 ? u->strings[CLEARCOLOUR] : u->strings[COLOUR];
-    const char *comma = strchr(col, ',');
-    int c1 = comma ? atoi(col) : 1, c2 = comma ? atoi(comma + 1) : 3;
+    const char *colstr = st >= 3 ? u->strings[CLEARCOLOUR] : u->strings[COLOUR];
+    const char *comma = strchr(colstr, ',');
+    int c1 = comma ? atoi(colstr) : 1, c2 = comma ? atoi(comma + 1) : 3;
+    u32 col = st >= 2 ? COL(c1, c2) : COL(0, 1);          /* visible but locked: grey */
+    u32 dark = COL(0, 4);
+    float cx = x + ts * 0.5f, cy = y + ts * 0.5f, scale = ts / 24.0f;
+    int style = VI(u, VISUALSTYLE), num = VI(u, VISUALLEVEL);
+    char name[STRLEN];
 
-    C2D_DrawRectSolid(x + 1, y + 1, 0.25f, ts - 2, ts - 2, st >= 2 ? COL(c1, c2) : COL(0, 1));
-    if (VI(u, VISUALSTYLE) == 0) {
-        char num[8];
-        snprintf(num, sizeof num, "%d", VI(u, VISUALLEVEL));
-        text(num, x + ts * 0.5f, y + ts * 0.15f, ts / 40.0f, COL(0, 4), true);
+    if (style == -1) {
+        char key[24];
+        snprintf(key, sizeof key, "%dfile", num);
+        const char *file = MF_read("level", "icons", key);
+        snprintf(key, sizeof key, "%droot", num);
+        const C2D_Image *icon = file[0] ? sprite_named(file, atoi(MF_read("level", "icons", key)) == 1) : NULL;
+        if (icon) { sprites_draw(icon, cx, cy, scale, col, 0.25f); return; }
     }
+
+    snprintf(name, sizeof name, "default_%d", wobble);
+    const C2D_Image *blob = sprite_named(name, true);
+    if (blob) sprites_draw(blob, cx, cy, scale, col, 0.25f);
+    else C2D_DrawRectSolid(x + 1, y + 1, 0.25f, ts - 2, ts - 2, col);
+
+    if (style == 0 || style == 1) {
+        char label[8];
+        if (style == 0) snprintf(label, sizeof label, "%d", num);
+        else snprintf(label, sizeof label, "%c", 'a' + (num >= 0 && num < 26 ? num : 0));
+        float sc = ts / (strlen(label) > 1 ? 44.0f : 36.0f);
+        text(label, cx, cy - ts * 0.33f, sc, dark, true);
+    } else if (style == 2) {
+        draw_dots(num, cx, cy + ts * 0.04f, ts, dark);
+    }
+}
+
+/* Map cursor: the original selector sprite is an MMF asset, not in Data/. Four corner brackets
+   in the cursor colour, pulsing with the wobble frame. */
+static void draw_cursor(float x, float y, float ts, int wobble) {
+    u32 col = COL(4, 2);
+    float th = ts >= 16 ? 2 : 1, len = ts * 0.34f, o = (wobble == 2) ? 1 : 0;
+    float l = x - o, t = y - o, r = x + ts + o, b = y + ts + o;
+    C2D_DrawRectSolid(l, t, 0.9f, len, th, col);          C2D_DrawRectSolid(l, t, 0.9f, th, len, col);
+    C2D_DrawRectSolid(r - len, t, 0.9f, len, th, col);    C2D_DrawRectSolid(r - th, t, 0.9f, th, len, col);
+    C2D_DrawRectSolid(l, b - th, 0.9f, len, th, col);     C2D_DrawRectSolid(l, b - len, 0.9f, th, len, col);
+    C2D_DrawRectSolid(r - len, b - th, 0.9f, len, th, col); C2D_DrawRectSolid(r - th, b - len, 0.9f, th, len, col);
 }
 
 static void draw_level(void) {
@@ -77,7 +127,7 @@ static void draw_level(void) {
         float x = Xoffset + u->values[XPOS] * ts, y = Yoffset + u->values[YPOS] * ts;
         float depth = 0.2f + i * 0.0001f;
 
-        if (streq(u->className, "level")) { draw_level_icon(u, x, y, ts); continue; }
+        if (streq(u->className, "level")) { draw_level_icon(u, x, y, ts, wobble); continue; }
 
         const C2D_Image *img = sprite_for_unit(u, wobble);
         if (img) {
@@ -96,20 +146,52 @@ static void draw_level(void) {
     MF_getmapcursor(&cur);
     for (int i = 0; i < cur.count; i++) {
         Unit *c = MF_getunit(cur.data[i]);
-        float cx = Xoffset + c->values[XPOS] * ts, cy = Yoffset + c->values[YPOS] * ts;
-        u32 col = COL(4, 2);
-        C2D_DrawRectSolid(cx, cy, 0.9f, ts, 2, col);
-        C2D_DrawRectSolid(cx, cy + ts - 2, 0.9f, ts, 2, col);
-        C2D_DrawRectSolid(cx, cy, 0.9f, 2, ts, col);
-        C2D_DrawRectSolid(cx + ts - 2, cy, 0.9f, 2, ts, col);
+        if (!c->visible) continue;
+        draw_cursor(Xoffset + c->values[XPOS] * ts, Yoffset + c->values[YPOS] * ts, ts, wobble);
     }
     il_free(&cur);
 }
 
+/* draws s centred, wrapped on spaces at `width` characters; returns the y after the last line */
+static float text_wrapped(const char *s, float y, float scale, u32 col, int width, float lineh) {
+    char line[USTRLEN];
+    const char *p = s;
+    while (*p) {
+        int n = (int)strlen(p);
+        if (n > width) {
+            n = width;
+            while (n > 0 && p[n] != ' ') n--;
+            if (n == 0) n = width;                         /* one long word: hard cut */
+        }
+        snprintf(line, sizeof line, "%.*s", n, p);
+        text(line, BOT_W * 0.5f, y, scale, col, true);
+        y += lineh;
+        p += n;
+        while (*p == ' ') p++;
+    }
+    return y;
+}
+
 static void draw_rules_and_touch(void) {
+    float y = 4;
+
+    /* map: level under the cursor */
+    char lid[USTRLEN], lname[USTRLEN];
+    if (map_cursor_info(lid, sizeof lid, lname, sizeof lname)) {
+        if (lid[0]) { text(lid, BOT_W * 0.5f, y, 0.5f, COL(0, 1), true); y += 14; }
+        y = text_wrapped(lname, y, 0.75f, COL(0, 3), 26, 22) + 6;
+    }
+
+    /* gallery: caption of the selected artwork, above the touch buttons */
+    const char *art = art_text();
+    float rules_end = BOT_H - 52;
+    if (art[0]) {
+        text_wrapped(art, BOT_H - 40 - 3 * 14 - 4, 0.5f, COL(0, 3), 44, 14);
+        rules_end -= 3 * 14 + 4;
+    }
+
     if (show_rules) {
-        float y = 4;
-        for (int i = 0; i < visualfeatures.count && y < BOT_H - 52; i++) {
+        for (int i = 0; i < visualfeatures.count && y < rules_end; i++) {
             Rule *r = visualfeatures.items[i];
             char line[STRLEN * 3];
             snprintf(line, sizeof line, "%s %s %s", r->base.target, r->base.verb, r->base.effect);

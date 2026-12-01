@@ -135,6 +135,22 @@ static SpriteTex *get_sprite(const char *name, bool root, int frame, int wobble)
     return s;
 }
 
+/* UI sprites stored as "<name>.spr" (no frame/wobble suffix): default_1..3 (level icon blob),
+   icon (dot), icon_lake_1 ... (map icons listed in [icons] of the .ld) */
+const C2D_Image *sprite_named(const char *name, bool root) {
+    char path[USTRLEN * 2];
+    if (root) snprintf(path, sizeof path, ROMFS_DIR "Data/Sprites/%s.spr", name);
+    else snprintf(path, sizeof path, ROMFS_DIR "Data/Worlds/%s/Sprites/%s.spr", generaldata->strings[WORLD], name);
+
+    SpriteTex *s = sm_get(&cache, path);
+    if (!s) {
+        s = spr_load(path);
+        sm_set(&cache, path, s ? s : MISSING);
+    }
+    if (s == MISSING && !root) return sprite_named(name, true);   /* world folder first, then root */
+    return s == MISSING ? NULL : &s->img;
+}
+
 static void free_sprite(void *p) {
     SpriteTex *s = p;
     if (!s || s == MISSING) return;
