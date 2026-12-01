@@ -28,7 +28,11 @@ void movelist_clear(void) {
 }
 
 /* ======================= syntax.lua ======================= */
-void addunit(int id) {
+void addunit(int id) { addunit_ex(id, false); }
+
+/* undoing = true when undo() recreates a unit: statusblock must keep the restored FLOAT and
+   direction and must not record new undo lines while a frame is being replayed */
+void addunit_ex(int id, bool undoing) {
     Unit *unit = MF_getunit(id);
     PUSH(&units, unit);
     getmetadata(unit);
@@ -65,7 +69,7 @@ void addunit(int id) {
     if (!streq(unit->className, "path")) {
         IntList one = {0};
         il_push(&one, id);
-        statusblock(&one, false);
+        statusblock(&one, undoing);
         il_free(&one);
         MF_animframe(id, rnd(0, 2));
     }

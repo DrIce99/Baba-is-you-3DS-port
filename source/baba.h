@@ -695,6 +695,7 @@ void dynamicat(int x, int y);
 
 /* ================= tools2.c ================= */
 void addunit(int id);
+void addunit_ex(int id, bool undoing);   /* Lua addunit(id, undoing_) */
 void clearunits(void);
 void smallclear(void);
 void clear(void);

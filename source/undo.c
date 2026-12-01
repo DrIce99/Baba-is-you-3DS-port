@@ -239,7 +239,7 @@ void undo(void) {
             if (streq(unit->className, "level")) MF_setcolourfromstring(unitid, line->colour);
 
             if (!iscursor) {
-                addunit(unitid);
+                addunit_ex(unitid, true);
                 addunitmap(unitid, x, y, unit->strings[UNITNAME]);
                 dynamic(unitid, NULL, 0);
             } else {
@@ -293,7 +293,7 @@ void undo(void) {
             unit->values[VAL_A] = 0;
             unit->values[VISUALLEVEL] = 0;
             unit->flags[DEAD] = false;
-            addunit(unitid);
+            addunit_ex(unitid, true);
             break;
         }
 

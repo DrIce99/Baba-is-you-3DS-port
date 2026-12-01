@@ -55,6 +55,17 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
   - [ ] Questi livelli sono avanzati: serve un modo per caricarli direttamente
     (es. selettore di livello di debug), altrimenti vanno raggiunti giocando.
 - [ ] Verificare undo dopo conversioni (`X IS Y`) e dopo `MAKE`.
+  - ✅ Registrazione corretta: la conversione salva `U_REMOVE` (vecchia unità, col suo ID) e
+    `U_CREATE` (nuova unità); `MAKE`/`MORE` passano da `create()` che salva `U_CREATE`.
+    L'undo riapplica le righe al contrario, quindi ricrea la vecchia unità e cancella la nuova.
+  - ✅ Corretto: le unità ricreate dall'undo passavano da `addunit()` → `statusblock(…, false)`,
+    che ricalcolava `FLOAT` e direzione dalle regole correnti (es. con `BABA IS RIGHT` Baba
+    tornava girato a destra invece che nella direzione salvata) e registrava nuove righe di
+    undo mentre se ne stava riapplicando una. Ora l'undo usa `addunit_ex(id, true)`, come
+    `addunit(id, undoing)` del Lua.
+  - [ ] Test su Azahar: formare `BABA IS KEKE` (o simili) e fare undo; con `X IS RIGHT/UP/…`
+    attivo, convertire e fare undo e controllare la direzione; nei livelli MAKE della tabella
+    sopra fare undo dopo la creazione (l'oggetto creato deve sparire, nessun duplicato).
 
 ## 2. Mappa e progressione (P1/P2)
 
