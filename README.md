@@ -401,7 +401,22 @@ All'avvio deve comparire:
   - [ ] Test su Azahar: 4 "pillar yard" (bolle), 7 "catch the thief!" (fumo), 17 "unreachable
     shores" (polvere), 100 "love at first sight" (neve), 179 "volcanic cavern" (scintille).
     Da valutare la velocità (stimata) e le prestazioni su Old 3DS.
-- [ ] **Sfondi** (`[images]` nel `.ld`, `MF_loadbackimage`).
+- [x] **Sfondi** (`[images]` nel `.ld`, `MF_loadbackimage`).
+  - Usati solo dalla mappa principale (106: `island` + `island_decor`), da 200level "???"
+    (`flower`) e dal finale (`island,island_decor`, poi `island_full` spostato con
+    `MF_movebackimage`). Le immagini erano già convertite in `Data/Worlds/baba/Images/<nome>_<1-3>.spr`
+    (tre fotogrammi di ondeggiamento), **già colorate** (palette default): disegnate senza tinta.
+  - `background_from_level()` (chiamata da `level_load()`) legge `[images]`; `MF_loadbackimage()`
+    e `MF_movebackimage()` sono in `render3ds.c` (tolti da `stubs3ds.c`); `sprite_image()` in
+    `sprites3ds.c` le carica nella cache del livello (liberate al cambio di livello).
+  - Posizione: le immagini sono 792×432 = 33×18 caselle da 24 px, mentre le stanze sono 35×20 →
+    coprono l'interno, dalla prima casella dentro il bordo (confermato dal finale, che sposta
+    `island_full` di −24 px per coprire anche il bordo). Scala = casella 3DS / 24.
+  - Memoria: ogni immagine è una texture 1024×512 RGBA8 (2 MB), quindi la mappa usa fino a
+    12 MB (2 immagini × 3 fotogrammi) e la decompressione al ritorno sulla mappa può causare una
+    breve pausa su Old 3DS. Se serve: caricare un solo fotogramma o usare un formato a 16 bit.
+  - [ ] Test su Azahar: mappa principale (isola sotto i livelli e i sentieri, allineata alla
+    griglia), fluidità del ritorno alla mappa.
 - [ ] **Animazione di movimento**: ora gli oggetti scattano di casella in casella;
       interpolare `x`/`y` verso la posizione (`POSITIONING`).
 - [ ] **Oggetti FLOAT**: piccolo spostamento verso l'alto/ondeggiamento.

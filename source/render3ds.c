@@ -174,10 +174,58 @@ static void draw_control_icon(const char *action, float cx, float cy, float size
     }
 }
 
+/* ---- level background ----
+   [images] of the .ld (only the main map: island + island_decor, and 200level: flower) and the
+   ending (MF_loadbackimage / MF_movebackimage). Up to 4 images drawn in order, scaled like the
+   sprites; offset in PC pixels (24 px tiles). */
+#define BG_MAX 4
+static char bg_names[BG_MAX][STRLEN];
+static int bg_count;
+static double bg_dx, bg_dy;
+
+void MF_loadbackimage(const char *images) {   /* "a,b": comma-separated, "" = none */
+    bg_count = 0;
+    bg_dx = bg_dy = 0;
+    const char *p = images;
+    while (*p && bg_count < BG_MAX) {
+        size_t n = strcspn(p, ",");
+        if (n > 0) snprintf(bg_names[bg_count++], STRLEN, "%.*s", (int)n, p);
+        p += n;
+        if (*p == ',') p++;
+    }
+}
+
+void MF_movebackimage(double x, double y) { bg_dx = x; bg_dy = y; }
+
+void background_from_level(void) {
+    char list[STRLEN * BG_MAX] = "", key[16];
+    int total = atoi(MF_read("level", "images", "total"));
+    for (int i = 0; i < total && i < BG_MAX; i++) {
+        snprintf(key, sizeof key, "%d", i);
+        const char *name = MF_read("level", "images", key);
+        if (!name[0]) continue;
+        if (list[0]) strncat(list, ",", sizeof list - strlen(list) - 1);
+        strncat(list, name, sizeof list - strlen(list) - 1);
+    }
+    MF_loadbackimage(list);
+}
+
+static void draw_background(float ts, int wobble) {
+    float k = ts / 24.0f;
+    for (int i = 0; i < bg_count; i++) {
+        const C2D_Image *img = sprite_image(bg_names[i], wobble);
+        /* origin: first tile inside the border (the images are 33x18 for 35x20 rooms; the ending
+           moves island_full by -24 to cover the border too) */
+        if (img) C2D_DrawImageAt(*img, (float)(Xoffset + ts + bg_dx * k), (float)(Yoffset + ts + bg_dy * k), 0.05f, NULL, k, k);
+    }
+}
+
 static void draw_level(void) {
     float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
     float scale = ts / 24.0f;                             /* Baba sprites are 24x24 */
     int wobble = sprites_wobble_frame();
+
+    draw_background(ts, wobble);
 
     /* border / solid map tiles (colours.edge) */
     for (int y = 0; y < roomsizey; y++)

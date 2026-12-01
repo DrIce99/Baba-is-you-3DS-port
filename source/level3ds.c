@@ -561,6 +561,7 @@ bool level_load(const char *name_) {
     storage_flush();
     load_specials();
     levelparticles_start();
+    background_from_level();
     place_cursor();
 
     if (VI(editor, LEVELTYPE) == 1) gates_pending = true;   /* gates open after the unlock, if any */

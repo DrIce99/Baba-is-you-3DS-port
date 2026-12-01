@@ -167,6 +167,21 @@ const C2D_Image *sprite_glyph(unsigned char c) {
     return glyphs[c] ? &glyphs[c]->img : NULL;
 }
 
+/* Level backgrounds ([images] of the .ld, MF_loadbackimage): Data/Worlds/<world>/Images/
+   <name>_<wobble>.spr, 792x432 for a 33x18 room of 24 px tiles, already coloured. In the level
+   cache: freed at the next level change (each one is a 1024x512 texture, 2 MB). */
+const C2D_Image *sprite_image(const char *name, int wobble) {
+    char path[USTRLEN * 2];
+    snprintf(path, sizeof path, ROMFS_DIR "Data/Worlds/%s/Images/%s_%d.spr", generaldata->strings[WORLD], name, wobble);
+    SpriteTex *s = sm_get(&cache, path);
+    if (!s) {
+        s = spr_load(path);
+        sm_set(&cache, path, s ? s : MISSING);
+    }
+    if (s == MISSING && wobble != 1) return sprite_image(name, 1);
+    return s == MISSING ? NULL : &s->img;
+}
+
 /* Interface sprites extracted from Assets.dat (Data/UI/<name>.spr, tools/extract_images.py),
    e.g. blocked_1..3. Few and small: kept for the whole session like the glyphs. */
 const C2D_Image *sprite_ui(const char *name) {

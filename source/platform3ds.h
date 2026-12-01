@@ -99,6 +99,7 @@ void map_resize(int w, int h);
 void render_init(void);
 void render_frame(void);
 void render_exit(void);
+void background_from_level(void);        /* level_load(): [images] of the .ld (main map island) */
 
 /* sprites3ds.c */
 void sprites_init(void);
@@ -107,6 +108,7 @@ u32  sprites_colour(int c1, int c2);
 const C2D_Image *sprite_for_unit(const Unit *u, int wobble);
 const C2D_Image *sprite_named(const char *name, bool root);   /* "<name>.spr", e.g. default_1, icon_lake_1 */
 const C2D_Image *sprite_glyph(unsigned char c);               /* game font, Data/Font/<hex>.spr */
+const C2D_Image *sprite_image(const char *name, int wobble);  /* level background, Data/Worlds/<w>/Images */
 const C2D_Image *sprite_ui(const char *name);                 /* Data/UI/<name>.spr, e.g. blocked_1 */
 int  sprites_wobble_frame(void);
 void sprites_draw(const C2D_Image *img, float cx, float cy, float scale, u32 colour, float depth);
