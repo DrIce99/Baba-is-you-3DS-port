@@ -24,6 +24,13 @@ static void free_strmap(void *p) { StrMap *m = p; sm_clear(m, free); free(m); }
 
 static void ini_parse(IniFile *f) {
     FILE *fp = fopen(f->path, "r");
+    if (!fp && f->writable) {
+        /* power lost between removing the old file and renaming the new one (storage_flush):
+           the complete new copy is still there as .tmp */
+        char tmp[264];
+        snprintf(tmp, sizeof tmp, "%s.tmp", f->path);
+        fp = fopen(tmp, "r");
+    }
     if (!fp) return;
     char line[1024];
     StrMap *group = NULL;
@@ -104,7 +111,12 @@ void storage_flush(void) {
     while (sm_next(&it, NULL, &v)) {
         IniFile *f = v;
         if (!f->dirty || !f->writable) continue;
-        FILE *fp = fopen(f->path, "w");
+        /* safe write: the whole file goes to <file>.tmp first; only if it was written completely
+           does it replace the old one (rename does not overwrite on the SD, hence the remove).
+           A crash, a closed lid or a flat battery mid-write never leaves a half-written save. */
+        char tmp[264];
+        snprintf(tmp, sizeof tmp, "%s.tmp", f->path);
+        FILE *fp = fopen(tmp, "w");
         if (!fp) continue;
 
         SMIter gi = sm_iter(&f->groups);
@@ -117,7 +129,11 @@ void storage_flush(void) {
             void *kv;
             while (sm_next(&ki, &k, &kv)) fprintf(fp, "%s=%s\n", k, (const char *)kv);
         }
-        fclose(fp);
+        bool ok = !ferror(fp);
+        if (fclose(fp) != 0) ok = false;
+        if (!ok) { remove(tmp); continue; }            /* stays dirty: retried at the next flush */
+        remove(f->path);
+        if (rename(tmp, f->path) != 0) continue;
         f->dirty = false;
     }
 }
@@ -127,6 +143,9 @@ void storage_erase(const char *savefile) {
     bool writable;
     resolve("save", savefile, path, sizeof path, &writable);
     remove(path);
+    char tmp[264];
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    remove(tmp);                                       /* a leftover copy would come back */
     IniFile *f = sm_get(&files, path);
     if (f) sm_clear(&f->groups, free_strmap);
 }

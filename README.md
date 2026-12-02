@@ -815,14 +815,44 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
 
 ## 7. Stabilità e prestazioni (P2)
 
-- [ ] **Salvataggio sicuro**: scrivere su SD anche quando si preme HOME o si chiude il
+- [x] **Salvataggio sicuro**: scrivere su SD anche quando si preme HOME o si chiude il
       coperchio (`aptHook` con `APTHOOK_ONSUSPEND` / `APTHOOK_ONEXIT`).
-- [ ] **New 3DS**: attivare la CPU veloce con `osSetSpeedupEnable(true)`.
-- [ ] **Old 3DS**: misurare i tempi di `code()` nei livelli con molte parole;
+  - `aptHook()` in `main3ds.c`: con HOME (`ONSUSPEND`) e all'uscita (`ONEXIT`) scrive subito
+    (l'hook gira nel thread principale, dentro `aptMainLoop()`); chiudendo il coperchio
+    (`ONSLEEP`, che può arrivare da un altro thread) alza solo un flag e il ciclo principale
+    scrive al fotogramma dopo. In più una scrittura al minuto (`periodic_flush()`): il tempo di
+    gioco cambia ogni secondo e prima finiva su SD solo alla fine di un livello.
+  - **Scrittura atomica** (`storage_flush()`): il file va prima in `<file>.tmp`; solo se scritto
+    tutto (niente errori su `fprintf`/`fclose`) sostituisce il vecchio (`remove` + `rename`, sulla
+    SD `rename` non sovrascrive). Se manca il file ma c'è il `.tmp` (corrente persa proprio tra
+    le due operazioni) viene letto quello. Un salvataggio non resta mai scritto a metà;
+    cancellando uno slot si toglie anche l'eventuale `.tmp`.
+- [x] **New 3DS**: attivare la CPU veloce con `osSetSpeedupEnable(true)`.
+  - In `main()`, subito dopo `gfxInitDefault()` (804 MHz e cache L2; nessun effetto sui modelli
+    vecchi).
+- [x] **Old 3DS**: misurare i tempi di `code()` nei livelli con molte parole;
       evitare il `qsort` di tutte le unità a ogni fotogramma (riordinare solo quando cambia).
-- [ ] **Memoria**: `MAX_STRINGS = 16` in `baba.h` per gli oggetti; limitare la cache degli
+  - `MF_update()` misura `code()` con `svcGetSystemTick()` e scrive nel log solo quando supera
+    8 ms (mezzo fotogramma): `DIAG slow code(): X ms, N rules, M units, level L`. Serve a trovare
+    i livelli da ottimizzare giocando su console, senza riempire il log.
+  - `qsort`: su qualche centinaio di unità costa ~0,2 ms, non vale la complessità di un riordino
+    "solo quando cambia". Ora però si ordina **una volta per fotogramma** (il secondo occhio del
+    3D riusa l'elenco) e con **spareggio sull'id**: `qsort` non è stabile, e due oggetti sullo
+    stesso strato potevano scambiarsi di posto da un fotogramma all'altro (sfarfallio).
+  - [ ] Su Old 3DS: giocare livelli con molte parole e cercare `DIAG slow code()` in `log.txt`.
+- [x] **Memoria**: `MAX_STRINGS = 16` in `baba.h` per gli oggetti; limitare la cache degli
       sprite (LRU) se i livelli grandi la riempiono.
-- [ ] Ridurre i messaggi `MF_alert` ripetitivi nel log (debug rimasto dal codice originale).
+  - `MAX_STRINGS` era salito a 32 (×256 byte = 8 KB per oggetto, e ogni lettera dei menu è un
+    oggetto). L'indice più alto usato è 10 (`COLOUR`, `GRID_TILE`), nessun ciclo sull'intero
+    array: riportato a **16** (4 KB per oggetto).
+  - Cache degli sprite: già liberata a ogni cambio di livello (`sprites_new_level()`), quindi un
+    livello tiene in memoria solo i propri sprite (piccoli); gli sfondi da 2 MB sono solo sulla
+    mappa principale. Una LRU non serve; da rivalutare solo se la console andasse in errore di
+    memoria su livelli grandi.
+- [x] Ridurre i messaggi `MF_alert` ripetitivi nel log (debug rimasto dal codice originale).
+  - Ogni messaggio diverso viene scritto **una volta sola** (fino a 64 messaggi distinti).
+- [ ] Test complessivo su console vera (Old e New 3DS): salvataggio con HOME e coperchio,
+  `log.txt` dopo una sessione lunga, fluidità con il 3D attivo.
 
 ## 8. Stub dell'engine da implementare o confermare
 

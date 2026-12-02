@@ -14,7 +14,8 @@
 #define STRLEN      64
 #define USTRLEN    256   /* unit strings can be long (e.g. LEVELSURROUNDS) */
 #define MAX_VALUES  32
-#define MAX_STRINGS 32
+#define MAX_STRINGS 16   /* highest index used is 10 (COLOUR, GRID_TILE): 16 halves each object
+                            (every menu letter is one): 4 KB instead of 8 */
 #define MAX_FLAGS   32
 
 /* ================= constants.lua ================= */

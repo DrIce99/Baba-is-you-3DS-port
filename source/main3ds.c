@@ -135,7 +135,12 @@ void MF_update(void) {
     fallblock(NULL);
     block(true);
     levelblock();
+    u64 t0 = svcGetSystemTick();
     code();
+    /* Old 3DS: how long rule parsing takes in levels with many words. Logged only when slow
+       (> 8 ms, half a frame), with the number of rules, to find the levels worth optimising. */
+    double ms = (double)(svcGetSystemTick() - t0) / (SYSCLOCK_ARM11 / 1000.0);
+    if (ms > 8) babalog("DIAG slow code(): %.1f ms, %d rules, %d units, level %s", ms, features.count, units.count, generaldata->strings[CURRLEVEL]);
     levelconversion_check();   /* LEVEL IS X: saves the conversion and asks game_turn() to go up */
     findplayer();
     updateeffecthistory();
@@ -279,6 +284,29 @@ static void undotooltip_update(void) {
     }
 }
 
+/* ---- safe saving ----
+   HOME (suspend): the hook runs on the main thread inside aptMainLoop(), so the SD is written
+   there and then. Lid closed (sleep): the notification may come from another thread, so it only
+   raises a flag and the main loop writes on the next frame. Plus a write every minute: the play
+   time changes every second and was only written at the end of a level. */
+static aptHookCookie apt_cookie;
+static volatile bool flush_requested;
+
+static void apt_hook(APT_HookType hook, void *param) {
+    (void)param;
+    if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONEXIT) storage_flush();
+    else if (hook == APTHOOK_ONSLEEP) flush_requested = true;
+}
+
+static void periodic_flush(void) {
+    static int frames;
+    if (flush_requested || ++frames >= 60 * 60) {
+        flush_requested = false;
+        frames = 0;
+        storage_flush();
+    }
+}
+
 /* play time in seconds, as the original engine did (save group = world, key "time") */
 static void track_playtime(void) {
     static int frames;
@@ -292,12 +320,14 @@ static void track_playtime(void) {
 
 int main(void) {
     gfxInitDefault();
+    osSetSpeedupEnable(true);   /* New 3DS: 804 MHz and the extra cache; no effect on the old models */
     romfsInit();
     mkdir("sdmc:/3ds", 0777);
     mkdir(SAVE_DIR, 0777);
     logfile = fopen(SAVE_DIR "/log.txt", "w");
 
     storage_init();
+    aptHook(&apt_cookie, apt_hook, NULL);
     render_init();
     audio_init();
     game_boot();
@@ -306,6 +336,7 @@ int main(void) {
         hidScanInput();
         input_update();
         track_playtime();
+        periodic_flush();
         audio_update();
         map_anim_update();
         transition_update();
@@ -323,6 +354,7 @@ int main(void) {
     }
 
     storage_flush();
+    aptUnhook(&apt_cookie);
     audio_exit();
     render_exit();
     if (logfile) fclose(logfile);

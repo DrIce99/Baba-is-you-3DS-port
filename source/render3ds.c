@@ -94,9 +94,12 @@ void render_exit(void) {
     C3D_Fini();
 }
 
+/* drawing order: z layer, then object id. qsort is not stable: without the tie-break two
+   objects on the same layer and tile could swap places from one frame to the next */
 static int cmp_zlayer(const void *a, const void *b) {
     const Unit *ua = *(Unit *const *)a, *ub = *(Unit *const *)b;
-    return VI(ua, ZLAYER) - VI(ub, ZLAYER);
+    int d = VI(ua, ZLAYER) - VI(ub, ZLAYER);
+    return d ? d : ua->fixed - ub->fixed;
 }
 
 /* VISUALSTYLE dots: number 0-9 = 1-10 dots; 10 (only used by special levels) = a single dot */
@@ -452,12 +455,17 @@ static void draw_level(void) {
     level_depth(-0.5f);
     levelparticles_draw(false);                           /* behind the objects */
 
-    /* units sorted by z layer: floor first, text and characters on top */
-    Unit **list = malloc((size_t)(units.count > 0 ? units.count : 1) * sizeof *list);
-    int n = 0;
-    for (int i = 0; i < units.count; i++)
-        if (units.items[i]->visible && host_obj(units.items[i]->fixed)) list[n++] = units.items[i];
-    qsort(list, (size_t)n, sizeof *list, cmp_zlayer);
+    /* units sorted by z layer: floor first, text and characters on top. Sorted once per frame:
+       the second eye (3D) reuses the list */
+    static Unit **list;
+    static int n, cap;
+    if (!second_eye) {
+        if (units.count > cap) { cap = units.count + 64; list = realloc(list, (size_t)cap * sizeof *list); }
+        n = 0;
+        for (int i = 0; i < units.count; i++)
+            if (units.items[i]->visible && host_obj(units.items[i]->fixed)) list[n++] = units.items[i];
+        qsort(list, (size_t)n, sizeof *list, cmp_zlayer);
+    }
 
     for (int i = 0; i < n; i++) {
         Unit *u = list[i];
@@ -484,7 +492,6 @@ static void draw_level(void) {
             C2D_DrawRectSolid(x + in, y + in, depth, ts - 2 * in, ts - 2 * in, COL(o->c1, o->c2));
         }
     }
-    free(list);
     level_depth(0);
 
     /* DONE objects: out of the unit list, rising, spinning and fading (done_update) */

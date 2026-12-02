@@ -237,7 +237,16 @@ void MF_win(void) {
 void MF_bonus(void) { host_bonus = true; }
 void MF_restart(void) { host_restart_req = true; }
 /* MF_end(): sequences3ds.c */
-void MF_alert(const char *msg) { host_log(msg); }
+/* debug messages left in the original scripts: some repeat every turn and filled the log, so
+   each distinct message is written once (up to 64 different ones, then nothing) */
+void MF_alert(const char *msg) {
+    static char seen[64][96];
+    static int nseen;
+    for (int i = 0; i < nseen; i++) if (strncmp(seen[i], msg, sizeof seen[0] - 1) == 0) return;
+    if (nseen == 64) return;
+    snprintf(seen[nseen++], sizeof seen[0], "%s", msg);
+    host_log(msg);
+}
 void MF_print(const char *msg) { host_log(msg); }
 void MF_log(const char *key) { (void)key; }
 bool MF_unfinished(void) { return false; }
