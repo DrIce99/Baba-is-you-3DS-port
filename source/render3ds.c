@@ -62,12 +62,27 @@ static void font_text(const char *s, float x, float y, float scale, u32 col, boo
     for (; *s; s++, x += adv) font_char((unsigned char)*s, x + adv * 0.5f, y + 6 * scale, scale, col);
 }
 
+/* ---- stereoscopic 3D ----
+   With the 3D slider up the top screen is drawn twice (left and right eye) and each layer is
+   shifted horizontally in opposite directions: depth > 0 in front of the screen, < 0 behind.
+   Level: background -1.5, level particles -0.5, objects and border 0, effects and cursor
+   +0.6, words +1 (the rules stand out), snow +1.2. Menus: title background -1.5, title +1.
+   Slider at 0 (or a 2DS): drawn once, exactly as before. */
+static C3D_RenderTarget *top_right;
+static float eye_sign;                   /* +1 left eye, -1 right eye, 0 mono */
+static float stereo_k;                   /* pixels of shift per depth unit and per eye */
+static bool second_eye;                  /* drawing the right eye: no state may advance */
+
+static float stereo_shift(float depth) { return eye_sign * depth * stereo_k; }
+
 void render_init(void) {
+    gfxSet3D(true);                      /* the right-eye framebuffer exists from now on */
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS * 2);   /* 3D draws the top screen twice per frame */
     C2D_Prepare();
     C2D_SetTintMode(C2D_TintMult);   /* white sprites x palette colour, as in the original */
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    top_right = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     tbuf = C2D_TextBufNew(8192);
     sprites_init();
@@ -327,7 +342,10 @@ static bool zoom_target(float *tx, float *ty) {
 }
 
 /* outermost part of the view: scale around the camera; returns the zoom factor (1 = off) */
-static float zoom_apply(float ts) {
+/* once per frame: camera position and zoom factor of this frame (zoom_cx/cy/z) */
+static float zoom_cx, zoom_cy, zoom_z = 1;
+static float zoom_update(float ts) {
+    zoom_z = 1;
     if (!zoom_on || ts >= 20 || sequences_active() || VI(generaldata2, ROOMROTATION) != 0) return 1;
     float z = 24.0f / ts;
     float w = roomsizex * ts, h = roomsizey * ts;
@@ -342,31 +360,34 @@ static float zoom_apply(float ts) {
     /* keep the visible area inside the room (centred if the room is smaller than the view) */
     float hw = TOP_W / (2 * z), hh = TOP_H / (2 * z);
     float x0 = (float)Xoffset, y0 = (float)Yoffset;
-    float cx = w > 2 * hw ? fminf(fmaxf(cam_x, x0 + hw), x0 + w - hw) : x0 + w * 0.5f;
-    float cy = h > 2 * hh ? fminf(fmaxf(cam_y, y0 + hh), y0 + h - hh) : y0 + h * 0.5f;
-    C2D_ViewTranslate(TOP_W * 0.5f, TOP_H * 0.5f);
-    C2D_ViewScale(z, z);
-    C2D_ViewTranslate(-cx, -cy);
+    zoom_cx = w > 2 * hw ? fminf(fmaxf(cam_x, x0 + hw), x0 + w - hw) : x0 + w * 0.5f;
+    zoom_cy = h > 2 * hh ? fminf(fmaxf(cam_y, y0 + hh), y0 + h - hh) : y0 + h * 0.5f;
+    zoom_z = z;
     return z;
+}
+
+static void zoom_matrix(void) {
+    if (zoom_z == 1) return;
+    C2D_ViewTranslate(TOP_W * 0.5f, TOP_H * 0.5f);
+    C2D_ViewScale(zoom_z, zoom_z);
+    C2D_ViewTranslate(-zoom_cx, -zoom_cy);
 }
 
 void MF_levelrotation(int r) { generaldata2->values[ROOMROTATION] = ((r % 360) + 360) % 360; }
 
-static void level_view_begin(float ts) {
-    if (view_snap) { view_x = (float)Xoffset; view_y = (float)Yoffset; view_snap = false; }
-    else if (in_game()) {
-        view_x += ((float)Xoffset - view_x) * 0.35f;
-        view_y += ((float)Yoffset - view_y) * 0.35f;
-        if (fabsf((float)Xoffset - view_x) < 0.5f) view_x = (float)Xoffset;
-        if (fabsf((float)Yoffset - view_y) < 0.5f) view_y = (float)Yoffset;
-    }
+static float lv_ts;
+
+/* the whole level matrix; eye_dx (screen pixels) is outermost, so the 3D shift stays
+   horizontal with zoom and rotation */
+static void level_view_matrix(float eye_dx) {
     C2D_ViewReset();
-    view_zoom = zoom_apply(ts);
+    if (eye_dx != 0) C2D_ViewTranslate(eye_dx, 0);
+    zoom_matrix();
     C2D_ViewTranslate(view_x - (float)Xoffset, view_y - (float)Yoffset);
 
     int rot = VI(generaldata2, ROOMROTATION);
     if (rot != 0) {
-        float w = roomsizex * ts, h = roomsizey * ts;
+        float w = roomsizex * lv_ts, h = roomsizey * lv_ts;
         float cx = (float)Xoffset + w * 0.5f, cy = (float)Yoffset + h * 0.5f;
         float f = 1;
         if (rot == 90 || rot == 270) f = fminf(1.0f, fminf(TOP_H / w, TOP_W / h));
@@ -377,14 +398,40 @@ static void level_view_begin(float ts) {
     }
 }
 
+/* the layers that follow are drawn at this 3D depth */
+static float level_depth_now;
+static void level_depth(float depth) {
+    if (depth == level_depth_now) return;
+    level_depth_now = depth;
+    level_view_matrix(stereo_shift(depth));
+}
+
+static void level_view_begin(float ts) {
+    if (!second_eye) {                       /* state advances once per frame, not per eye */
+        if (view_snap) { view_x = (float)Xoffset; view_y = (float)Yoffset; view_snap = false; }
+        else if (in_game()) {
+            view_x += ((float)Xoffset - view_x) * 0.35f;
+            view_y += ((float)Yoffset - view_y) * 0.35f;
+            if (fabsf((float)Xoffset - view_x) < 0.5f) view_x = (float)Xoffset;
+            if (fabsf((float)Yoffset - view_y) < 0.5f) view_y = (float)Yoffset;
+        }
+        view_zoom = zoom_update(ts);
+    }
+    lv_ts = ts;
+    level_depth_now = 0;
+    level_view_matrix(stereo_shift(0));
+}
+
 static void draw_level(void) {
     float ts = (float)(BASE_TILE * spritedata->values[TILEMULT]);
     float scale = ts / 24.0f;                             /* Baba sprites are 24x24 */
     int wobble = sprites_wobble_frame();
-    if (in_game()) float_timer++;
+    if (in_game() && !second_eye) float_timer++;
     level_view_begin(ts);
 
+    level_depth(-1.5f);                                   /* 3D: background behind the screen */
     draw_background(ts, wobble);
+    level_depth(0);
 
     /* settings "grid": lines between the tiles inside the border, in the edge colour (1,0),
        under the objects (the setting existed in the menu but nothing drew it) */
@@ -402,6 +449,7 @@ static void draw_level(void) {
             if (MF_maptile(x, y) != 255)
                 C2D_DrawRectSolid(Xoffset + x * ts, Yoffset + y * ts, 0.1f, ts, ts, COL(1, 0));
 
+    level_depth(-0.5f);
     levelparticles_draw(false);                           /* behind the objects */
 
     /* units sorted by z layer: floor first, text and characters on top */
@@ -418,6 +466,7 @@ static void draw_level(void) {
         float x = Xoffset + (o->placed ? o->px : (float)u->values[XPOS]) * ts;
         float y = Yoffset + (o->placed ? o->py : (float)u->values[YPOS]) * ts;
         float depth = 0.2f + i * 0.0001f;
+        level_depth(streq(u->strings[UNITTYPE], "text") ? 1.0f : 0);   /* 3D: words in front */
 
         if (streq(u->className, "level")) { draw_level_icon(u, x, y, ts, wobble); continue; }
 
@@ -436,6 +485,7 @@ static void draw_level(void) {
         }
     }
     free(list);
+    level_depth(0);
 
     /* DONE objects: out of the unit list, rising, spinning and fading (done_update) */
     for (int id = host_first(); id; id = host_next(id)) {
@@ -453,8 +503,11 @@ static void draw_level(void) {
                                (float)(u->angle * M_PI / 180), &tint, scale, scale);
     }
 
+    level_depth(1.2f);
     levelparticles_draw(true);                            /* snow */
+    level_depth(0.6f);
     particles_draw();
+    level_depth(1.0f);                                    /* crosses and tutorial icons: words */
 
     /* blocked rules: red cross on each word of a rule cancelled by "never" (ruleblockeffect(),
        rebuilt by every code()). Position of the word when the rules were last parsed. */
@@ -485,6 +538,7 @@ static void draw_level(void) {
     }
 
     /* map cursor */
+    level_depth(0.6f);
     IntList cur = {0};
     MF_getmapcursor(&cur);
     for (int i = 0; i < cur.count; i++) {
@@ -596,7 +650,8 @@ static void draw_pause_rules(void) {
     char title[USTRLEN];
     langtext("rules", title, sizeof title);
     strncat(title, ":", sizeof title - strlen(title) - 1);
-    font_text(title, TOP_W * 0.5f, 6, 1, COL(0, 1), true);
+    float sx = stereo_shift(1.0f);           /* 3D: the list in front of the dimmed level */
+    font_text(title, TOP_W * 0.5f + sx, 6, 1, COL(0, 1), true);
 
     const float top = 26, lh = 14;
     int per_col = (int)((TOP_H - top - 4) / lh);
@@ -604,10 +659,10 @@ static void draw_pause_rules(void) {
     if (n > per_col) { n = rule_lines(lines, 19); cols = 2; }
     int shown = n > per_col * cols ? per_col * cols - 1 : n;
     for (int i = 0; i < shown; i++) {
-        float x = cols == 1 ? 10 : 6 + (i / per_col) * (TOP_W / 2);
+        float x = (cols == 1 ? 10 : 6 + (i / per_col) * (TOP_W / 2)) + sx;
         font_text(lines[i], x, top + (i % per_col) * lh, 1, COL(0, 3), false);
     }
-    if (shown < n) font_text("...", 6 + (TOP_W / 2), top + (per_col - 1) * lh, 1, COL(0, 1), false);
+    if (shown < n) font_text("...", 6 + (TOP_W / 2) + sx, top + (per_col - 1) * lh, 1, COL(0, 1), false);
     text_depth = saved;
 }
 
@@ -686,9 +741,26 @@ static float label_halfwidth(int buttonid) {
     return m + FONT_ADV * 0.5f;
 }
 
+static float button_width(int id) {
+    Unit *u = MF_getunit(id);
+    float w = u->scaleX * BASE_TILE + 8;
+    float lw = 2 * label_halfwidth(id) + 8;   /* at least as wide as its label */
+    return lw > w ? lw : w;
+}
+
 static void draw_ui(bool top_screen) {
     const char *sel = menu3ds_selected();
     u32 selcol = COL(0, 3);
+
+    /* all the buttons of a screen as wide as the widest one (label included) */
+    float bw = 0;
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *u = MF_getunit(id);
+        if (u->visible && host_obj(id)->top == top_screen && streq(u->className, "Editor_editorbutton")) {
+            float w = button_width(id);
+            if (w > bw) bw = w;
+        }
+    }
     for (int pass = 0; pass < 2; pass++)
         for (int id = host_first(); id; id = host_next(id)) {
             Unit *u = MF_getunit(id);
@@ -698,10 +770,7 @@ static void draw_ui(bool top_screen) {
 
             if (pass == 0) {
                 if (streq(u->className, "Editor_editorbutton")) {
-                    float w = u->scaleX * BASE_TILE + 8, h = u->scaleY * BASE_TILE + 10;
-                    /* at least as wide as its label ("start the game" did not fit 8 tiles) */
-                    float lw = 2 * label_halfwidth(id) + 8;
-                    if (lw > w) w = lw;
+                    float w = bw, h = u->scaleY * BASE_TILE + 10;   /* see bw above */
                     C2D_DrawRectSolid(u->x - w / 2, u->y - h / 2, 0.4f, w, h, COL(o->c1, o->c2));
                     if (selected) draw_frame(u->x - w / 2, u->y - h / 2, w, h, selcol);
                 } else if (streq(u->className, "Editor_slider")) {
@@ -776,7 +845,7 @@ static void draw_title(void) {
     const C2D_Image *bg = sprite_ui("title_background");
     if (bg) {
         float k = TOP_H / (float)bg->subtex->height;    /* 432 -> 240, the sides are cut */
-        C2D_DrawImageAt(*bg, (TOP_W - bg->subtex->width * k) * 0.5f, 0, 0.1f, NULL, k, k);
+        C2D_DrawImageAt(*bg, (TOP_W - bg->subtex->width * k) * 0.5f + stereo_shift(-1.5f), 0, 0.1f, NULL, k, k);
         C2D_DrawRectSolid(0, 0, 0.15f, TOP_W, TOP_H, C2D_Color32(0, 0, 0, 90));   /* letters stand out */
     }
     static const char word[] = "baba is you";
@@ -789,7 +858,7 @@ static void draw_title(void) {
         snprintf(name, sizeof name, "title_%c_%d", *p, (wobble - 1) % 3);
         const C2D_Image *img = sprite_ui(name);
         bool is = (p - word) >= 5 && (p - word) <= 6;    /* "is" white, "baba" and "you" pink */
-        if (img) sprites_draw(img, x, TOP_H * 0.5f, 1, is ? COL(0, 3) : COL(4, 1), 0.5f);
+        if (img) sprites_draw(img, x + stereo_shift(1.0f), TOP_H * 0.5f, 1, is ? COL(0, 3) : COL(4, 1), 0.5f);
         x += adv;
     }
 }
@@ -798,18 +867,30 @@ void render_frame(void) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TextBufClear(tbuf);
 
-    C2D_TargetClear(top, COL(0, 4));
-    C2D_SceneBegin(top);
+    sprites_tick();                           /* wobble: one step per frame, whatever draws it */
     bool seq = sequences_active(), full = sequences_fullscreen();
-    if (seq || in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) {
-        draw_level();
-        sequences_draw_top();
-        if (!seq && !in_game()) draw_pause_rules();   /* pause menu: rules over the dimmed level */                 /* intro flowers, ending objects, credits roll */
-    } else {
-        draw_title();                         /* if the menu leaves the top screen free */
-        draw_ui(true);                        /* menus: top-screen elements (e.g. save slots) */
+
+    float slider = osGet3DSliderState();
+    int eyes = slider > 0.01f ? 2 : 1;
+    stereo_k = slider * 3.0f;
+    for (int e = 0; e < eyes; e++) {
+        eye_sign = eyes == 1 ? 0 : (e == 0 ? 1.0f : -1.0f);
+        second_eye = e == 1;
+        C3D_RenderTarget *t = e == 0 ? top : top_right;
+        C2D_TargetClear(t, COL(0, 4));
+        C2D_SceneBegin(t);
+        if (seq || in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) {
+            draw_level();
+            sequences_draw_top();             /* intro flowers, ending objects, credits roll */
+            if (!seq && !in_game()) draw_pause_rules();   /* pause menu: rules over the dimmed level */
+        } else {
+            draw_title();                     /* if the menu leaves the top screen free */
+            draw_ui(true);                    /* menus: top-screen elements (e.g. save slots) */
+        }
+        transition_draw();
     }
-    transition_draw();
+    eye_sign = 0;
+    second_eye = false;
 
     C2D_TargetClear(bot, COL(0, 4));
     C2D_SceneBegin(bot);

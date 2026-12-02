@@ -219,8 +219,11 @@ void sprites_new_level(void) {
     else palette_load(MF_read("level", "general", "palette"), atoi(MF_read("level", "general", "paletteroot")) == 1);
 }
 
+/* once per frame (render_frame): sprites_wobble_frame() used to advance the counter at every
+   call, and some frames call it several times, so the wobble ran faster on some screens */
+void sprites_tick(void) { frame_counter++; }
+
 int sprites_wobble_frame(void) {
-    frame_counter++;
     if (atoi(MF_read("settings", "settings", "wobble")) == 1) return 1;   /* "disable wobble effect" */
     return (frame_counter / 12) % 3 + 1;
 }

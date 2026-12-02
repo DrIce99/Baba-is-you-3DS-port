@@ -745,6 +745,8 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
   - **Larghezza**: un pulsante è largo almeno quanto la sua scritta (`label_halfwidth()`, dalle
     lettere che gli appartengono): "start the game" usciva dal pulsante da 8 caselle.
   - Cornice degli slider ridotta (4 px di margine): usciva dallo schermo a destra.
+  - **Larghezza uguale**: tutti i pulsanti di uno schermo larghi come il più largo (scritta
+    compresa), per un aspetto più ordinato.
   - [ ] Test su Azahar: menu principale, pausa, impostazioni (scorrere tutto con la croce,
     slider compresi), scelta slot, conferme.
 - [x] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente
@@ -787,8 +789,29 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     sullo schermo da 400×240.
 
 ### Extra
-- [ ] **3D stereoscopico** (opzionale): regole e parole leggermente "in avanti", oggetti
+- [x] **3D stereoscopico** (opzionale): regole e parole leggermente "in avanti", oggetti
       al livello del piano, sfondo indietro.
+  - `gfxSet3D(true)` e una seconda destinazione per l'occhio destro (`top_right`). Con il
+    cursore 3D alzato lo schermo superiore viene disegnato due volte e ogni strato è spostato
+    orizzontalmente in versi opposti, in proporzione al cursore (`stereo_k` = cursore × 3 px per
+    unità di profondità): sfondo −1,5, particelle del livello −0,5, oggetti e bordo 0, effetti
+    e cursore della mappa +0,6, **parole +1**, croci delle regole bloccate e icone dei tutorial
+    +1, neve +1,2; nei menu sfondo del titolo −1,5 e "BABA IS YOU" +1; in pausa l'elenco regole
+    +1. Cursore a 0 (o 2DS): un solo disegno, come prima.
+  - Lo spostamento è la trasformazione **più esterna** della vista (`level_view_matrix()`), così
+    resta orizzontale anche con zoom e rotazione del livello. Per questo la vista è stata divisa
+    in aggiornamento (scorrimento, telecamera dello zoom: una volta per fotogramma) e matrice
+    (ricostruita per ogni profondità, `level_depth()`); durante il disegno del secondo occhio
+    nessuno stato avanza (`second_eye`).
+  - Capacità di citro2d raddoppiata (`C2D_DEFAULT_MAX_OBJECTS × 2`): lo schermo superiore
+    disegnato due volte raddoppia gli oggetti per fotogramma.
+  - **Bug trovato**: `sprites_wobble_frame()` faceva avanzare l'ondeggiamento a ogni chiamata e
+    alcune schermate la chiamano più volte per fotogramma, quindi l'ondeggiamento andava più
+    veloce in certi schermi (e il 3D l'avrebbe raddoppiato). Ora avanza una volta per fotogramma
+    (`sprites_tick()` in `render_frame()`).
+  - [ ] Test su Azahar (impostare lo stereoscopico in Grafica, es. anaglifo o affiancato) e su
+    console: profondità percepita, nessuno sdoppiamento dei testi del pannello inferiore,
+    fluidità su Old 3DS con il 3D attivo (doppio disegno).
 
 ## 7. Stabilità e prestazioni (P2)
 
