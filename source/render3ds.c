@@ -504,43 +504,107 @@ static bool undotooltip_shown(void);
 static void draw_undotooltip(void);
 #define TOOLTIP_H  30                    /* space the undo tooltip takes above the touch buttons */
 
+/* ---- bottom screen during play ----
+   Header: level number and name (as the pause menu builds them), or on a map the level under
+   the cursor. Rules: the full text of writerules() (conditions, prefixes, NOT) via
+   rule_text(), wrapped at 30 characters; if they do not fit, the panel scrolls by dragging the
+   stylus over it (rules_scroll_by(), from input3ds.c), with small arrows when there is more.
+   Touch buttons: 40 px high, with the icon of their button. */
+#define BUTTONS_Y  (BOT_H - 44)           /* top of the touch buttons */
+#define LINE_H     16
+static float rules_scroll, rules_scroll_max;
+
+void rules_scroll_by(float dy) {
+    rules_scroll += dy;
+    if (rules_scroll > rules_scroll_max) rules_scroll = rules_scroll_max;
+    if (rules_scroll < 0) rules_scroll = 0;
+}
+
+static void draw_header(float *y) {
+    char lid[USTRLEN], lname[USTRLEN];
+    if (map_cursor_info(lid, sizeof lid, lname, sizeof lname)) {        /* map: under the cursor */
+        if (lid[0]) { font_text(lid, BOT_W * 0.5f, *y, 1, COL(0, 1), true); *y += LINE_H; }
+        *y = text_wrapped(lname, *y, COL(0, 3), 30, LINE_H) + 6;
+        return;
+    }
+    if (VI(editor, LEVELTYPE) == 1) return;                             /* map without cursor */
+    /* same rule as pause_enter(): the number only when it is a real one */
+    if ((int)strlen(generaldata->strings[LEVELNUMBER_NAME]) > leveltree.count) {
+        font_text(generaldata->strings[LEVELNUMBER_NAME], BOT_W * 0.5f, *y, 1, COL(0, 1), true);
+        *y += LINE_H;
+    }
+    *y = text_wrapped(generaldata->strings[LEVELNAME], *y, COL(0, 3), 30, LINE_H) + 6;
+}
+
 static void draw_rules_and_touch(void) {
     float y = 4;
-
-    /* map: level under the cursor */
-    char lid[USTRLEN], lname[USTRLEN];
-    if (map_cursor_info(lid, sizeof lid, lname, sizeof lname)) {
-        if (lid[0]) { font_text(lid, BOT_W * 0.5f, y, 1, COL(0, 1), true); y += 16; }
-        y = text_wrapped(lname, y, COL(0, 3), 30, 16) + 6;
-    }
+    draw_header(&y);
 
     /* gallery: caption of the selected artwork, above the touch buttons */
     const char *art = art_text();
-    float rules_end = BOT_H - 56;
+    float rules_end = BUTTONS_Y - 4;
     float above = undotooltip_shown() ? TOOLTIP_H : 0;   /* the tooltip sits above the buttons */
     rules_end -= above;
     if (art[0]) {
-        text_wrapped(art, BOT_H - 40 - 3 * 16 - 4 - above, COL(0, 3), 30, 16);
-        rules_end -= 3 * 16 + 4;
+        text_wrapped(art, BUTTONS_Y - 3 * LINE_H - 4 - above, COL(0, 3), 30, LINE_H);
+        rules_end -= 3 * LINE_H + 4;
     }
 
-    if (show_rules) {
-        for (int i = 0; i < visualfeatures.count && y < rules_end; i++) {
-            Rule *r = visualfeatures.items[i];
-            char line[STRLEN * 3];
-            snprintf(line, sizeof line, "%s %s %s", r->base.target, r->base.verb, r->base.effect);
-            font_text(line, 8, y, 1, COL(0, 3), false);
-            y += 16;
+    MatchList texthide = {0};
+    bool hidden = findfeature("text", "is", "hide", &texthide);     /* as writerules() */
+    ml_free(&texthide);
+
+    if (show_rules && !hidden) {
+        /* all the lines first (a rule longer than 30 characters continues indented) */
+        static char lines[96][40];
+        int n = 0;
+        for (int i = 0; i < visualfeatures.count && n < 96; i++) {
+            char text[USTRLEN * 2];
+            rule_text(visualfeatures.items[i], text, sizeof text);
+            const char *p = text;
+            bool first = true;
+            while (*p && n < 96) {
+                int width = first ? 30 : 28, len = (int)strlen(p);
+                if (len > width) {
+                    len = width;
+                    while (len > 0 && p[len] != ' ') len--;
+                    if (len == 0) len = width;
+                }
+                snprintf(lines[n++], sizeof lines[0], "%s%.*s", first ? "" : "  ", len, p);
+                p += len;
+                while (*p == ' ') p++;
+                first = false;
+            }
         }
-    }
+        float top = y, room = rules_end - top;
+        rules_scroll_max = fmaxf(0, n * LINE_H - room);
+        if (rules_scroll > rules_scroll_max) rules_scroll = rules_scroll_max;
+        for (int i = 0; i < n; i++) {
+            float ly = top + i * LINE_H - rules_scroll;
+            if (ly < top - 1 || ly + LINE_H > rules_end + 1) continue;   /* only whole lines */
+            font_text(lines[i], 8, ly, 1, COL(0, 3), false);
+        }
+        /* more above / below: small arrows on the right edge */
+        u32 ac = COL(0, 1);
+        if (rules_scroll > 0)
+            C2D_DrawTriangle(BOT_W - 10, top + 2, ac, BOT_W - 15, top + 9, ac, BOT_W - 5, top + 9, ac, 0.6f);
+        if (rules_scroll < rules_scroll_max)
+            C2D_DrawTriangle(BOT_W - 10, rules_end - 2, ac, BOT_W - 15, rules_end - 9, ac, BOT_W - 5, rules_end - 9, ac, 0.6f);
+    } else rules_scroll_max = 0;
+
     if (undotooltip_shown()) draw_undotooltip();
+
+    /* touch buttons: 100x40, icon of the real button on the left, label on the right */
+    static const char *const icon_action[] = { "undo", "restart", "pause" };
     int n;
     const char *const *labels;
     touch_buttons_game(&n, &labels);
     for (int i = 0; i < n; i++) {
         float x = 6 + i * 104;
-        C2D_DrawRectSolid(x, BOT_H - 40, 0.5f, 100, 36, COL(3, 2));
-        font_text(labels[i], x + 50, BOT_H - 29, 1, COL(0, 3), true);
+        C2D_DrawRectSolid(x, BUTTONS_Y, 0.5f, 100, 40, COL(3, 2));
+        bool pill = i == 2;                                  /* START is wider */
+        if (i < 3) draw_control_icon(icon_action[i], x + (pill ? 19 : 15), BUTTONS_Y + 20, pill ? 13 : 18, pill ? 13 : 18);
+        font_text(labels[i], x + (pill ? 68 : 62), BUTTONS_Y + 14, 1, COL(0, 3), true);
     }
 }
 
@@ -585,7 +649,7 @@ static void draw_ui(bool top_screen) {
    right above the undo/restart touch buttons it refers to (same 320 px width, moved down by
    TOOLTIP_DY), so it never covers the level. Icons via draw_control_icon(), the "undo"/"restart"
    words are the customsprites button_undo_0 / button_restart_0, scaled like the 16 px tiles. */
-#define TOOLTIP_Y  (BOT_H - 40 - 16)     /* centre line of the tooltip on the bottom screen */
+#define TOOLTIP_Y  (BUTTONS_Y - 16)       /* centre line of the tooltip on the bottom screen */
 
 static bool undotooltip_shown(void) { return VI(generaldata2, UNDOTOOLTIP) == 1; }
 

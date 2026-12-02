@@ -307,6 +307,35 @@ void editor_objectselectionhack(int choice, const char *id) {
 }
 
 /* ======================= tools.lua: writerules ======================= */
+/* text of one rule as writerules() writes it: target, conditions with parameters ("on rock &
+   tree"), prefix conditions in front ("lonely baba"), verb and effect. Also used by the 3DS
+   rules panel (render3ds.c). */
+void rule_text(const Rule *r, char *out, size_t n) {
+    char text[USTRLEN * 2], tmp[USTRLEN * 2];
+    snprintf(text, sizeof text, "%s ", r->base.target);
+
+    for (int a = 0; a < r->conds.count; a++) {
+        const Cond *c = &r->conds.items[a];
+        if (c->params.count > 0) {
+            size_t L = strlen(text);
+            L += (size_t)snprintf(text + L, sizeof text - L, "%s ", c->name);
+            for (int p = 0; p < c->params.count && L < sizeof text; p++) {
+                L += (size_t)snprintf(text + L, sizeof text - L, "%s ", c->params.data[p]);
+                if (c->params.count > 1 && p != c->params.count - 1 && L < sizeof text)
+                    L += (size_t)snprintf(text + L, sizeof text - L, "& ");
+            }
+            if (a < r->conds.count - 1 && L < sizeof text) snprintf(text + L, sizeof text - L, "& ");
+        } else {
+            snprintf(tmp, sizeof tmp, "%s %s", c->name, text);   /* prefix condition, e.g. LONELY */
+            snprintf(text, sizeof text, "%s", tmp);
+        }
+    }
+
+    size_t L = strlen(text);
+    snprintf(text + L, sizeof text - L, "%s %s", r->base.verb, r->base.effect);
+    snprintf(out, n, "%s", text);
+}
+
 void writerules(const char *parent, const char *name, double basex, double basey) {
     (void)parent;
     const int linelimit = 12;
@@ -333,28 +362,8 @@ void writerules(const char *parent, const char *name, double basex, double basey
         double x = basex + columnwidth * currcolumn + columnwidth * 0.5;
         double y = basey + (((i - 1) % linelimit) + 1) * tilesize * 0.8;
 
-        char text[USTRLEN * 2], tmp[USTRLEN * 2];
-        snprintf(text, sizeof text, "%s ", r->base.target);
-
-        for (int a = 0; a < r->conds.count; a++) {
-            const Cond *c = &r->conds.items[a];
-            if (c->params.count > 0) {
-                size_t L = strlen(text);
-                L += (size_t)snprintf(text + L, sizeof text - L, "%s ", c->name);
-                for (int p = 0; p < c->params.count && L < sizeof text; p++) {
-                    L += (size_t)snprintf(text + L, sizeof text - L, "%s ", c->params.data[p]);
-                    if (c->params.count > 1 && p != c->params.count - 1 && L < sizeof text)
-                        L += (size_t)snprintf(text + L, sizeof text - L, "& ");
-                }
-                if (a < r->conds.count - 1 && L < sizeof text) snprintf(text + L, sizeof text - L, "& ");
-            } else {
-                snprintf(tmp, sizeof tmp, "%s %s", c->name, text);   /* prefix condition, e.g. LONELY */
-                snprintf(text, sizeof text, "%s", tmp);
-            }
-        }
-
-        size_t L = strlen(text);
-        snprintf(text + L, sizeof text - L, "%s %s", r->base.verb, r->base.effect);
+        char text[USTRLEN * 2];
+        rule_text(r, text, sizeof text);
         writetext(text, 0, x, y, name, true, 2, true, NULL, 0);
     }
 }

@@ -124,7 +124,8 @@ void render_frame(void);
 void render_exit(void);
 void background_from_level(void);
 void render_snap_view(void);
-void zoom_toggle(void);                  /* zoom mode: 24 px tiles, camera on the YOU objects */
+void zoom_toggle(void);
+void rules_scroll_by(float dy);          /* bottom rules panel, dragged with the stylus */                  /* zoom mode: 24 px tiles, camera on the YOU objects */
 void text_glyph(unsigned char c, float cx, float cy, u32 col);   /* game font, one character */
 void text_coded(const char *s, float cx, float y);               /* line with $c1,c2 colours */             /* the level view jumps to Xoffset/Yoffset (no scrolling) */        /* level_load(): [images] of the .ld (main map island) */
 

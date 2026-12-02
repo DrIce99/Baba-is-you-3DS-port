@@ -171,6 +171,13 @@ void game_turn(int keyid) {
     generaldata2->strings[REMOVALSOUND][0] = 0;
     smallclear();
 
+    /* CONVERTED is a per-turn flag: convert() skips flagged units, and units created by a
+       conversion are born flagged (so they do not convert again in the same pass). The scripts
+       never clear it, the MMF engine did: without this an object that came from a conversion
+       (or was undone back) could never be converted again, e.g. X IS Y after breaking X IS X
+       in "changeless" (the lake, level 9). */
+    for (int i = 0; i < units.count; i++) units.items[i]->flags[CONVERTED] = false;
+
     command(keyid, names[keyid], 1);   /* movecommand() + MF_update() */
     animate();   /* next frame of animated objects (tiling 2-4): the MMF called it after newundo() */
     objects_gc();

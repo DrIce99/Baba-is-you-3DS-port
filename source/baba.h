@@ -605,6 +605,7 @@ void editordelete(int id);
 void editor_moveall(int dir);
 void editor_objectselectionhack(int choice, const char *id);
 void writerules(const char *parent, const char *name, double x, double y);
+void rule_text(const Rule *r, char *out, size_t n);
 
 /* ================= tools.c ================= */
 void  babalog(const char *fmt, ...);

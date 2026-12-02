@@ -75,6 +75,16 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
   - [ ] Test su Azahar: formare `BABA IS KEKE` (o simili) e fare undo; con `X IS RIGHT/UP/…`
     attivo, convertire e fare undo e controllare la direzione; nei livelli MAKE della tabella
     sopra fare undo dopo la creazione (l'oggetto creato deve sparire, nessun duplicato).
+- [x] **Conversioni bloccate dopo `X IS X`** (segnalato su Azahar, il lago, livello 9
+      "changeless" = `236level`): rotto `X IS X` e formato `X IS Y`, l'oggetto non cambiava più.
+  - La protezione `X IS X` (`postrules()`) era corretta: le regole vengono ricostruite da zero a
+    ogni `code()`. La causa è il flag `CONVERTED`: `convert()` salta le unità che lo hanno, e le
+    unità create da una conversione nascono con il flag acceso (per non riconvertirsi nello
+    stesso passaggio). Gli script non lo spengono mai: lo faceva l'engine MMF. Un oggetto nato da
+    una conversione (o riportato indietro da un undo) restava quindi immutabile per sempre.
+  - `game_turn()` ora spegne `CONVERTED` su tutte le unità all'inizio di ogni turno.
+  - [ ] Test su Azahar: "changeless" (rompere `X IS X`, formare `X IS Y` → l'oggetto cambia),
+    convertire due volte di seguito lo stesso oggetto (`A IS B`, poi `B IS C`), undo e riconversione.
 
 ## 2. Mappa e progressione (P1/P2)
 
@@ -668,11 +678,28 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     perdere lo YOU (il suggerimento compare in basso sopra i pulsanti), zoom con un'icona.
 
 ### Schermo inferiore (320×240): informazioni e comandi
-- [ ] **Pannello regole**: ora mostra solo "X is Y" senza condizioni. Usare il formato di
+- [x] **Pannello regole**: ora mostra solo "X is Y" senza condizioni. Usare il formato di
       `writerules()` (con ON, NEAR, LONELY, NOT…), su più colonne e con scorrimento
       se le regole sono molte.
-- [ ] **Intestazione**: numero e nome del livello in alto.
-- [ ] Pulsanti touch con icone e dimensione ≥ 40 px; eventualmente "zoom" e "regole".
+  - Il testo di una regola è stato estratto da `writerules()` in **`rule_text()`** (`editor.c`):
+    pannello e menu di pausa mostrano esattamente lo stesso testo (condizioni con parametri,
+    condizioni-prefisso come LONELY, NOT, `&`). Con `TEXT IS HIDE` il pannello resta vuoto,
+    come l'elenco della pausa.
+  - Una colonna invece di più: con 32 caratteri per riga due colonne non bastano nemmeno per
+    "baba on rock is you". Le regole lunghe vanno a capo con il seguito rientrato.
+  - **Scorrimento con il pennino**: trascinando sopra i pulsanti touch l'elenco scorre
+    (`rules_scroll_by()`, da `input3ds.c`); frecce piccole a destra quando c'è altro sopra o sotto.
+    SELECT continua a nascondere/mostrare il pannello.
+- [x] **Intestazione**: numero e nome del livello in alto.
+  - Numero (grigio) e nome con la stessa regola di `pause_enter()` (il numero solo quando
+    `LEVELNUMBER_NAME` è un numero vero); sulla mappa resta il livello sotto il cursore.
+- [x] Pulsanti touch con icone e dimensione ≥ 40 px; eventualmente "zoom" e "regole".
+  - 100×40 px, con l'icona del tasto vero a sinistra (B undo, Y restart, START menu) disegnata
+    da `draw_control_icon()`. "zoom" e "regole" non aggiunti: hanno già R e SELECT, e una
+    quarta colonna renderebbe i pulsanti troppo stretti per le etichette.
+  - [ ] Test su Azahar (pannello inferiore): un livello con condizioni (es. ON, NEAR, LONELY) e
+    molte regole (trascinare per scorrere), intestazione con numero, pulsanti touch, il
+    suggerimento undo/restart che compare sopra i pulsanti.
 
 ### Menu
 - [ ] **Pausa**: con molti livelli l'elenco regole di `writerules()` esce dallo schermo.
