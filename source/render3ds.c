@@ -660,43 +660,80 @@ static void draw_rules_and_touch(void) {
     }
 }
 
+/* selection frame: 2 px border drawn ON TOP of what it surrounds (it used to be a bigger
+   rectangle behind the button, visible only at the edges and punched by the letters) */
+static void draw_frame(float x, float y, float w, float h, u32 col) {
+    const float t = 2, z = 0.47f;
+    C2D_DrawRectSolid(x - t, y - t, z, w + 2 * t, t, col);
+    C2D_DrawRectSolid(x - t, y + h, z, w + 2 * t, t, col);
+    C2D_DrawRectSolid(x - t, y, z, t, h, col);
+    C2D_DrawRectSolid(x + w, y, z, t, h, col);
+}
+
+/* Menus, in two passes. The depth test is on and a letter is a 24 px high image, mostly
+   transparent, that still writes its depth: drawn before the button below it, it punched
+   letter-shaped holes in that button (the dark marks under the letters). So: every
+   rectangle (buttons, sliders, selection frames) first, then letters and icons. Buttons are
+   18 px high for one tile (they were 16, touching the next one); menudata.c spaces them by
+   MSTEP. A selected slider gets a frame too (before, nothing showed it was selected). */
+/* half-width of a button's label: its letters are placed relative to the button (owner) */
+static float label_halfwidth(int buttonid) {
+    float m = 0;
+    for (int id = host_first(); id; id = host_next(id)) {
+        Unit *l = MF_getunit(id);
+        if (streq(l->className, "Letter") && VI(l, ONLINE) == buttonid && fabs(l->x) > m) m = (float)fabs(l->x);
+    }
+    return m + FONT_ADV * 0.5f;
+}
+
 static void draw_ui(bool top_screen) {
     const char *sel = menu3ds_selected();
-    for (int id = host_first(); id; id = host_next(id)) {
-        Unit *u = MF_getunit(id);
-        HostObj *o = host_obj(id);
-        if (!u->visible || o->top != top_screen) continue;
+    u32 selcol = COL(0, 3);
+    for (int pass = 0; pass < 2; pass++)
+        for (int id = host_first(); id; id = host_next(id)) {
+            Unit *u = MF_getunit(id);
+            HostObj *o = host_obj(id);
+            if (!u->visible || o->top != top_screen) continue;
+            bool selected = sel[0] && streq(u->strings[BUTTONFUNC], sel);
 
-        if (streq(u->className, "Editor_editorbutton")) {
-            float w = u->scaleX * BASE_TILE + 8, h = u->scaleY * BASE_TILE + 8;
-            if (sel[0] && streq(u->strings[BUTTONFUNC], sel))
-                C2D_DrawRectSolid(u->x - w / 2 - 2, u->y - h / 2 - 2, 0.3f, w + 4, h + 4, COL(0, 3));
-            C2D_DrawRectSolid(u->x - w / 2, u->y - h / 2, 0.4f, w, h, COL(o->c1, o->c2));
-        } else if (streq(u->className, "Editor_slider")) {
-            float w = u->scaleX * BASE_TILE;
-            double range = u->values[SLIDER_MAX] - u->values[SLIDER_MIN];
-            float k = range > 0 ? (float)((u->values[SLIDER_CURR] - u->values[SLIDER_MIN]) / range) : 0;
-            C2D_DrawRectSolid(u->x - w / 2, u->y - 2, 0.4f, w, 4, COL(o->c1, o->c2));
-            C2D_DrawRectSolid(u->x - w / 2 + k * w - 4, u->y - 6, 0.45f, 8, 12, COL(1, 4));
-        } else if (streq(u->className, "ControlIcon")) {   /* controls menu: button of each action */
-            /* the tutorial icons of the level ("InGame") and the undo tooltip are drawn by
-               draw_level() / draw_rules_and_touch(): in the pause menu they ended up here */
-            if (streq(u->strings[BUTTONID], "InGame") || streq(u->strings[BUTTONID], "UndoTooltip")) continue;
-            draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16, 16);
-        } else if (streq(u->className, "Letter")) {
-            float x = u->x, y = u->y;
-            int owner = VI(u, ONLINE);
-            if (owner >= ID_BASE) {
-                Unit *b = MF_getunit(owner);
-                if (!b->visible) continue;
-                x += b->x;
-                y += b->y;
+            if (pass == 0) {
+                if (streq(u->className, "Editor_editorbutton")) {
+                    float w = u->scaleX * BASE_TILE + 8, h = u->scaleY * BASE_TILE + 10;
+                    /* at least as wide as its label ("start the game" did not fit 8 tiles) */
+                    float lw = 2 * label_halfwidth(id) + 8;
+                    if (lw > w) w = lw;
+                    C2D_DrawRectSolid(u->x - w / 2, u->y - h / 2, 0.4f, w, h, COL(o->c1, o->c2));
+                    if (selected) draw_frame(u->x - w / 2, u->y - h / 2, w, h, selcol);
+                } else if (streq(u->className, "Editor_slider")) {
+                    float w = u->scaleX * BASE_TILE;
+                    double range = u->values[SLIDER_MAX] - u->values[SLIDER_MIN];
+                    float k = range > 0 ? (float)((u->values[SLIDER_CURR] - u->values[SLIDER_MIN]) / range) : 0;
+                    C2D_DrawRectSolid(u->x - w / 2, u->y - 2, 0.4f, w, 4, COL(o->c1, o->c2));
+                    C2D_DrawRectSolid(u->x - w / 2 + k * w - 4, u->y - 6, 0.45f, 8, 12, COL(1, 4));
+                    if (selected) draw_frame(u->x - w / 2 - 4, u->y - 9, w + 8, 18, selcol);   /* inside 320 px */
+                }
+                continue;
             }
-            /* game font: the glyph's hotspot (its centre) is the letter position, as in the MMF.
-               The icons of the slot labels (£ @ ¤ { }) are glyphs of the same font. */
-            font_char((unsigned char)u->strings[1][0], x, y, 1, COL(o->c1, o->c2));
+
+            if (streq(u->className, "ControlIcon")) {   /* controls menu: button of each action */
+                /* the tutorial icons of the level ("InGame") and the undo tooltip are drawn by
+                   draw_level() / draw_rules_and_touch(): in the pause menu they ended up here */
+                if (streq(u->strings[BUTTONID], "InGame") || streq(u->strings[BUTTONID], "UndoTooltip")) continue;
+                draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16, 16);
+            } else if (streq(u->className, "Letter")) {
+                float x = u->x, y = u->y;
+                int owner = VI(u, ONLINE);
+                if (owner >= ID_BASE) {
+                    Unit *b = MF_getunit(owner);
+                    if (!b->visible) continue;
+                    x += b->x;
+                    y += b->y;
+                }
+                /* game font: the glyph's hotspot (its centre) is the letter position, as in the MMF.
+                   The icons of the slot labels (£ @ ¤ { }) are glyphs of the same font. */
+                font_char((unsigned char)u->strings[1][0], x, y, 1, COL(o->c1, o->c2));
+            }
         }
-    }
 }
 
 /* undo/restart tooltip (undotooltip() in menu.c). Created in game-screen coordinates (screenw =

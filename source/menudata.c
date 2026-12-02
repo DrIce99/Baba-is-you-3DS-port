@@ -55,6 +55,10 @@ static int levelnum_symbol(double x, double y) {
 }
 
 /* ---------------- main / pause / settings ---------------- */
+/* 3DS: buttons are drawn 18 px high (render3ds.c); the PC layouts stacked them one tile
+   (16 px) apart, so they touched and the letters crowded. Stacked buttons use MSTEP instead. */
+#define MSTEP 22.0
+
 static void main_enter(const char *parent, const char *name, const char *bid) {
     (void)parent;
     double x = screenw * 0.5, y = screenh * 0.5 + tilesize;
@@ -62,21 +66,21 @@ static void main_enter(const char *parent, const char *name, const char *bid) {
     const char *build = generaldata->strings[BUILD];
 
     button("start", x, y, 8, 1, L("main_start"), name, 3, 2, bid);
-    y += tilesize;
+    y += MSTEP;
     button("settings", x, y, 8, 1, L("settings"), name, 3, 2, bid);
 
     if (streq(build, "debug")) {
-        y += tilesize;
+        y += MSTEP;
         createbutton("custom", x, y, 2, 8, 1, L("main_custom"), name, 3, 2, bid, disable, 0);
-        y += tilesize;
+        y += MSTEP;
         createbutton("editor", x, y, 2, 8, 1, L("main_editor"), name, 3, 2, bid, disable, 0);
     }
 
-    y += tilesize;
+    y += MSTEP;
     button("credits", x, y, 8, 1, L("credits"), name, 3, 2, bid);
 
     if (!streq(build, "n")) {
-        y += tilesize;
+        y += MSTEP;
         button("quit", x, y, 8, 1, L("main_exit"), name, 3, 2, bid);
     }
 
@@ -96,12 +100,12 @@ static void pause_enter(const char *parent, const char *name, const char *bid) {
 
     displaylevelname(leveltitle, generaldata->strings[CURRLEVEL], 2, name, true, mx, tilesize * 0.5, true);
 
-    y += tilesize; button("resume", mx, y, 8, 1, L("resume"), name, 1, 3, bid);
-    y += tilesize; button("restart", mx, y, 8, 1, L("restart"), name, 1, 3, bid);
-    y += tilesize; button("settings", mx, y, 8, 1, L("settings"), name, 1, 3, bid);
-    y += tilesize;
+    y += MSTEP; button("resume", mx, y, 8, 1, L("resume"), name, 1, 3, bid);
+    y += MSTEP; button("restart", mx, y, 8, 1, L("restart"), name, 1, 3, bid);
+    y += MSTEP; button("settings", mx, y, 8, 1, L("settings"), name, 1, 3, bid);
+    y += MSTEP;
     createbutton("return", mx, y, 2, 8, 1, L("pause_returnmap"), name, 1, 3, bid, leveltree.count <= 1, 0);
-    y += tilesize * 1.5; button("returnmain", mx, y, 8, 1, L("pause_returnmain"), name, 1, 3, bid);
+    y += MSTEP * 1.5; button("returnmain", mx, y, 8, 1, L("pause_returnmain"), name, 1, 3, bid);
 
     /* 3DS: the rules list (writerules) is drawn on the top screen by render3ds.c
        (draw_pause_rules), over the dimmed level: on the bottom screen it did not fit */
@@ -112,7 +116,7 @@ static void settings_enter(const char *parent, const char *name, const char *bid
     (void)parent;
     const char *build = generaldata->strings[BUILD];
     static const int col1[2] = { 1, 3 }, col2[2] = { 1, 4 };
-    double x = screenw * 0.5, y = 3 * tilesize;
+    double x = screenw * 0.5, y = tilesize;           /* 3DS: higher, to fit the MSTEP rows */
 
     writetext(LC("settings", ":"), 0, x, y, name, true, 2, true, NULL, 0);
 
@@ -120,20 +124,20 @@ static void settings_enter(const char *parent, const char *name, const char *bid
        for 24 px tiles; with 16 px tiles and 10 px letters the labels ran into the sliders. Labels
        from the left edge (up to 20 letters), 6-tile sliders aligned to the right edge. */
     double lx = 4, sx = screenw - tilesize * 3 - 8;
-    y += tilesize * 2;
+    y += 28;
     writetext(LC("settings_music", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
     slider("music", sx, y, 6, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "music")));
 
-    y += tilesize;
+    y += MSTEP;
     writetext(LC("settings_sound", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
     slider("sound", sx, y, 6, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "sound")));
 
-    y += tilesize;
+    y += MSTEP;
     writetext(LC("settings_repeat", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
     slider("delay", sx, y, 6, col1, col2, bid, 7, 20, atof(MF_read("settings", "settings", "delay")));
 
     x = screenw * 0.5;
-    y += tilesize * 2;
+    y += 28;
 
     if (streq(build, "debug")) {
         button("language", x, y, 16, 1, L("settings_language"), name, 3, 2, bid);
@@ -154,7 +158,7 @@ static void settings_enter(const char *parent, const char *name, const char *bid
     };
     for (size_t i = 0; i < sizeof toggles / sizeof toggles[0]; i++) {
         createbutton(toggles[i].f, x, y, 2, 16, 1, L(toggles[i].label), name, 3, 2, bid, false, toggle_setting(toggles[i].key));
-        y += tilesize;
+        y += MSTEP;
     }
 
     button("return", x, y, 16, 1, L("return"), name, 3, 2, bid);

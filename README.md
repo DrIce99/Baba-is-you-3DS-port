@@ -730,6 +730,23 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     lo slider iniziava a 80). Ora `settings_enter()`: etichette dal bordo sinistro (fino a 20
     lettere, "input repeat delay:" ne ha 19), slider da 6 caselle allineati al bordo destro.
     Gli slider si regolano con la croce, quindi la posizione non cambia i comandi.
+- [x] **Pulsanti dei menu** (segnalato dopo la prova delle impostazioni, vale per tutti i menu):
+  - **Segni scuri sotto le lettere**: il depth test è attivo e ogni lettera è un'immagine alta
+    24 px, quasi tutta trasparente, che scrive comunque la sua profondità; disegnata prima del
+    pulsante sottostante, ci "bucava" la propria sagoma. `draw_ui()` ora disegna in due passate:
+    prima tutti i rettangoli (pulsanti, slider, cornici), poi lettere e icone.
+  - **Altezza**: pulsanti da 18 px invece di 16 (si toccavano, perché i menu PC li impilavano a
+    una casella di distanza); `menudata.c` usa `MSTEP` = 22 px tra i pulsanti impilati (menu
+    principale, pausa, impostazioni; titolo delle impostazioni più in alto per farci stare tutto).
+  - **Selezione**: cornice di 2 px disegnata **sopra** il pulsante (prima era un rettangolo più
+    grande dietro, visibile solo ai bordi e bucato dalle lettere).
+  - **Slider**: anche lo slider selezionato ha la sua cornice (prima non si vedeva dove fosse il
+    cursore).
+  - **Larghezza**: un pulsante è largo almeno quanto la sua scritta (`label_halfwidth()`, dalle
+    lettere che gli appartengono): "start the game" usciva dal pulsante da 8 caselle.
+  - Cornice degli slider ridotta (4 px di margine): usciva dallo schermo a destra.
+  - [ ] Test su Azahar: menu principale, pausa, impostazioni (scorrere tutto con la croce,
+    slider compresi), scelta slot, conferme.
 - [x] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente
       (32 caratteri per riga sullo schermo inferiore, 40 su quello superiore).
   - In `writetext()`: i testi liberi centrati (non le etichette dei pulsanti, non i crediti) più
