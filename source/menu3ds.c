@@ -81,7 +81,8 @@ static void activate(const char *m, const char *f) {
         else if (streq(f, "return")) closemenu();
         else if (streq(f, "erase")) submenu("slots_erase");
     } else if (streq(m, "slots_erase")) {
-        if (streq(f, "return")) closemenu();
+        /* back to the slot list: rebuilt, since its labels were made before the erase */
+        if (streq(f, "return")) { closemenu(); changemenu("slots"); }
         else { snprintf(pending_erase, sizeof pending_erase, "%s", f); submenu("eraseconfirm"); }
     } else if (streq(m, "eraseconfirm")) {
         if (streq(f, "yes")) {

@@ -116,18 +116,21 @@ static void settings_enter(const char *parent, const char *name, const char *bid
 
     writetext(LC("settings", ":"), 0, x, y, name, true, 2, true, NULL, 0);
 
-    x = screenw * 0.5 - tilesize;
+    /* 3DS layout: the PC one (labels at x - 6 / 8.5 tiles, 8-tile sliders in the middle) was made
+       for 24 px tiles; with 16 px tiles and 10 px letters the labels ran into the sliders. Labels
+       from the left edge (up to 20 letters), 6-tile sliders aligned to the right edge. */
+    double lx = 4, sx = screenw - tilesize * 3 - 8;
     y += tilesize * 2;
-    writetext(LC("settings_music", ":"), 0, x - tilesize * 6, y, name, false, 2, true, NULL, 0);
-    slider("music", x, y, 8, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "music")));
+    writetext(LC("settings_music", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
+    slider("music", sx, y, 6, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "music")));
 
     y += tilesize;
-    writetext(LC("settings_sound", ":"), 0, x - tilesize * 6, y, name, false, 2, true, NULL, 0);
-    slider("sound", x, y, 8, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "sound")));
+    writetext(LC("settings_sound", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
+    slider("sound", sx, y, 6, col1, col2, bid, 0, 100, atof(MF_read("settings", "settings", "sound")));
 
     y += tilesize;
-    writetext(LC("settings_repeat", ":"), 0, x - tilesize * 8.5, y, name, false, 2, true, NULL, 0);
-    slider("delay", x, y, 8, col1, col2, bid, 7, 20, atof(MF_read("settings", "settings", "delay")));
+    writetext(LC("settings_repeat", ":"), 0, lx, y, name, false, 2, true, NULL, 0);
+    slider("delay", sx, y, 6, col1, col2, bid, 7, 20, atof(MF_read("settings", "settings", "delay")));
 
     x = screenw * 0.5;
     y += tilesize * 2;
@@ -700,25 +703,30 @@ static void objectcolour_leave(const char *p, const char *n, const char *b) { (v
 /* ---------------- confirmations ---------------- */
 static const int TIPCOLOUR[2] = { 1, 4 };
 
+/* 3DS layout of the confirmations: question and tip are longer than 32 letters in English and
+   writetext() wraps them on two lines, so each gets two lines of room (the PC layout put them
+   one line apart and they overlapped); the buttons move down accordingly. */
+#define CONFIRM_Y 40.0
+
 static void restartconfirm_enter(const char *p, const char *name, const char *b) {
     (void)p; (void)b;
-    double x = screenw * 0.5, y = screenh * 0.5 - tilesize * 3;
+    double x = screenw * 0.5, y = CONFIRM_Y;
     writetext(L("restart_confirm"), 0, x, y, name, true, 2, true, NULL, 0);
-    y += tilesize;
+    y += tilesize * 2.5;
     writetext(L("restart_tip"), 0, x, y, name, true, 2, true, TIPCOLOUR, 0);
-    y += tilesize * 2; button("no", x, y, 16, 1, L("no"), name, 3, 2, "RestartConfirm");
-    y += tilesize * 2; button("yes", x, y, 16, 1, L("yes"), name, 3, 2, "RestartConfirm");
+    y += tilesize * 3.5; button("no", x, y, 16, 1, L("no"), name, 3, 2, "RestartConfirm");
+    y += tilesize * 2;   button("yes", x, y, 16, 1, L("yes"), name, 3, 2, "RestartConfirm");
 }
 static void restartconfirm_leave(const char *p, const char *n, const char *b) { (void)p; (void)n; (void)b; MF_delete("RestartConfirm"); }
 
 static void eraseconfirm_enter(const char *p, const char *name, const char *bid) {
     (void)p;
-    double x = screenw * 0.5, y = screenh * 0.5 - tilesize * 3;
+    double x = screenw * 0.5, y = CONFIRM_Y;               /* layout: see restartconfirm_enter */
     writetext(L("erase_confirm"), 0, x, y, name, true, 2, true, NULL, 0);
-    y += tilesize;
+    y += tilesize * 2.5;
     writetext(L("erase_tip"), 0, x, y, name, true, 2, true, TIPCOLOUR, 0);
-    y += tilesize * 2; button("no", x, y, 16, 1, L("no"), name, 3, 2, bid);
-    y += tilesize * 2; button("yes", x, y, 16, 1, L("yes"), name, 3, 2, bid);
+    y += tilesize * 3.5; button("no", x, y, 16, 1, L("no"), name, 3, 2, bid);
+    y += tilesize * 2;   button("yes", x, y, 16, 1, L("yes"), name, 3, 2, bid);
 }
 
 static void watchintro_enter(const char *p, const char *name, const char *bid) {

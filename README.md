@@ -167,7 +167,8 @@ Legenda priorità: **P1** = blocca il gioco · **P2** = esperienza completa · *
     (`sprites3ds.c`) per gli sprite `<nome>.spr` senza fotogramma.
   - [ ] Interpretazione da verificare col gioco originale: stile 2 usa `number` 0–9 come 1–10
     puntini; `number = 10` (18 casi, solo livelli speciali come `304level`, `203level`, "?")
-    è disegnato come un puntino solo. Numeri e lettere usano ancora il font di sistema (sezione 4).
+    è disegnato come un puntino solo. Numeri, lettere e puntini ora sono le **immagini originali**
+    (oggetto `Editor_levelnum`, vedi sotto "Testi lunghi" nella sezione 6).
 - [x] **Sprite del cursore** della mappa (ora è un contorno rosa).
   - Lo sprite originale del selettore è un asset MMF, non presente in `Data/`: ora sono quattro
     angoli nel colore del cursore che pulsano col wobble (`draw_cursor()`), al posto del contorno.
@@ -330,8 +331,8 @@ All'avvio deve comparire:
     intera); usati per gli oggetti `Letter` dei menu e per il pannello in basso durante il gioco
     (nome del livello, regole, didascalia della galleria, pulsanti touch). `ui_glyph()` rimossa.
     Un carattere senza glifo (`"`, `#`, `%`…) usa ancora il font di sistema.
-  - Restano col font di sistema: numeri/lettere sulle icone della mappa (troppo piccoli: il gioco
-    usa immagini apposite, `00`…`75` sono anch'esse in `Assets.dat`) e l'avviso audio.
+  - Numeri/lettere sulle icone della mappa: ora immagini originali (sezione 6). Resta col font di
+    sistema solo l'avviso audio.
   - [ ] Test su Azahar: menu principale, slot con le icone, pausa, nome del livello sulla mappa.
 - [x] **Icone dei pulsanti nei tutorial** (`createcontrolicon`, oggetti `ControlIcon`):
       ora non vengono disegnate. Il font di sistema 3DS ha i glifi dei tasti
@@ -722,14 +723,51 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
       `text_depth` alza il testo dove serve (lettere delle icone, regole della pausa).
   - [ ] Test su Azahar: pausa nei livelli 1 e 3 (nessuna icona sotto, regole visibili sopra),
     pausa con molte regole, lettere B/START dentro le icone dei tutorial.
-- [ ] **Impostazioni**: verificare che le etichette degli slider ("input repeat delay:") non
+- [x] **Impostazioni**: verificare che le etichette degli slider ("input repeat delay:") non
       escano a sinistra; eventualmente accorciarle o spostare gli slider a destra.
-- [ ] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente
+  - Verificato: non uscivano a sinistra ma **finivano sopra gli slider** (disposizione PC pensata
+    per caselle da 24 px: con caselle da 16 e lettere da 10 px l'etichetta arrivava a ~200 px e
+    lo slider iniziava a 80). Ora `settings_enter()`: etichette dal bordo sinistro (fino a 20
+    lettere, "input repeat delay:" ne ha 19), slider da 6 caselle allineati al bordo destro.
+    Gli slider si regolano con la croce, quindi la posizione non cambia i comandi.
+- [x] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente
       (32 caratteri per riga sullo schermo inferiore, 40 su quello superiore).
-- [ ] **Schermo superiore nei menu**: ora è nero; mostrare logo o titolo.
-- [ ] **Finale e crediti a tessere**: usano tessere da 96 px pensate per schermi grandi:
+  - In `writetext()`: i testi liberi centrati (non le etichette dei pulsanti, non i crediti) più
+    lunghi di 32 lettere (40 se in creazione sullo schermo superiore, `MF_uiscreen_top()`)
+    vanno a capo sugli spazi, una riga per casella; i codici colore `$c1,c2` non contano.
+    In inglese: `restart_confirm`, `restart_tip`, `erase_confirm`, `erase_tip`, `please_restart`,
+    `lang_restart`, `intro_mmf2`.
+  - Dopo la prova su Azahar: nelle conferme (restart, cancellazione slot) domanda e suggerimento
+    erano a una riga di distanza e, andando a capo, si sovrapponevano. Ora ognuno ha due righe di
+    spazio (domanda a y 40, suggerimento a 80, pulsanti a 136 e 168).
+  - Bug trovato insieme: cancellato uno slot, tornando alla lista lo slot sembrava ancora pieno
+    (le etichette del menu `slots` erano state create prima della cancellazione). Ora il ritorno
+    da `slots_erase` ricostruisce `slots`.
+  - **Numeri dei livelli sulla mappa**: erano ancora col font di sistema. Sono le immagini
+    dell'oggetto MMF `Editor_levelnum`: un fotogramma fisso 16×16 per valore, con la direzione
+    = `VISUALSTYLE` (0 numeri 00–99 più "?" a 100, 1 lettere a–z, 2 puntini 1–10).
+    `tools/extract_images.py` (`LEVELNUM`) → `UI/levelnum_<stile>_<n>.spr`; `draw_level_icon()`
+    le disegna nel colore scuro sopra la macchia, scalate come gli sprite.
+  - [ ] Test su Azahar: conferma del restart (disattivare "do not prompt on restart"),
+    cancellazione di uno slot (anche tornando alla lista), numeri/lettere/puntini sulla mappa.
+- [x] **Schermo superiore nei menu**: ora è nero; mostrare logo o titolo.
+  - Il titolo della versione PC, preso dall'eseguibile: oggetti `Title_b`, `Title_a`, `Title_i`,
+    `Title_s`, `Title_y`, `Title_o`, `Title_u` (lettere 36×120 con 3 fotogrammi di
+    ondeggiamento) e `Title_background` (scena di un livello 792×432; solo il primo
+    fotogramma, 2 MB). `tools/extract_images.py` → `UI/title_*`. `draw_title()` disegna lo
+    sfondo (adattato all'altezza, leggermente scurito) e "BABA IS YOU" (BABA e YOU rosa, IS
+    bianco), solo se il menu non usa lo schermo superiore (gli slot di salvataggio).
+  - [ ] Test su Azahar: menu principale, impostazioni, crediti (titolo visibile), scelta dello
+    slot (solo gli slot, senza titolo sotto).
+- [x] **Finale e crediti a tessere**: usano tessere da 96 px pensate per schermi grandi:
       ridurle (scala 0,5) o mostrarle sullo schermo superiore.
-- [ ] **Transizioni e particelle**: rivedere le dimensioni (pensate per risoluzioni PC).
+  - Già fatto nella sezione 5: tutto il finale è sullo schermo superiore (`screenw`/`screenh`
+    passano a 400×240), le tessere da 96 px stanno a scala 1 ("made by arvi teikari" occupa
+    384 px); il testo finale usa lettere normali invece di quelle da 24 px.
+- [x] **Transizioni e particelle**: rivedere le dimensioni (pensate per risoluzioni PC).
+  - Già fatto nelle sezioni 4 e 5: particelle, particelle del livello ed effetti scalati con la
+    casella del 3DS (immagini pensate per caselle da 24 px); blob della transizione a 0,5×
+    sullo schermo da 400×240.
 
 ### Extra
 - [ ] **3D stereoscopico** (opzionale): regole e parole leggermente "in avanti", oggetti

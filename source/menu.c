@@ -63,6 +63,39 @@ void writetext(const char *text_, int owner, double xoffset, double yoffset, con
     }
     text[o] = 0;
 
+    /* 3DS: free centred texts (not button labels, not credits) longer than the screen are wrapped
+       on spaces: 32 letters of 10 px on the bottom screen, 40 on the top one; one line per tile */
+    if (centered && credits == 0 && (owner == 0 || owner == -1)) {
+        int maxw = MF_uiscreen_top() ? 40 : 32, vis = 0;
+        for (const char *p = text; *p; p++) {
+            if (*p == '$' && p[1] && p[2] == ',' && p[3]) { p += 3; continue; }
+            vis++;
+        }
+        if (vis > maxw) {
+            const char *p = text;
+            int line = 0;
+            while (*p) {
+                const char *q = p, *cut = NULL;
+                int n = 0;
+                while (*q && n < maxw) {
+                    if (*q == '$' && q[1] && q[2] == ',' && q[3]) { q += 4; continue; }
+                    if (*q == ' ') cut = q;
+                    q++; n++;
+                }
+                if (!*q) cut = q;                             /* the rest fits */
+                else if (*q == ' ') cut = q;
+                else if (!cut) cut = q;                       /* one long word: hard cut */
+                char chunk[512];
+                snprintf(chunk, sizeof chunk, "%.*s", (int)(cut - p), p);
+                writetext(chunk, owner, xoffset, yoffset + line * tilesize, type, true, layer_, true, colours_, 0);
+                line++;
+                p = cut;
+                while (*p == ' ') p++;
+            }
+            return;
+        }
+    }
+
     int length = (int)strlen(text);
     int dollars = 0;
     for (int i = 0; i < length; i++) if (text[i] == '$') dollars++;

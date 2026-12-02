@@ -126,6 +126,16 @@ static void draw_level_icon(Unit *u, float x, float y, float ts, int wobble) {
     if (blob) sprites_draw(blob, cx, cy, scale, col, 0.25f);
     else C2D_DrawRectSolid(x + 1, y + 1, 0.25f, ts - 2, ts - 2, col);
 
+    /* number / letter / dots: the images of the original (object Editor_levelnum, 16x16 for
+       24 px tiles, frame = value; tools/extract_images.py). Without them: system font / circles. */
+    if (style >= 0 && style <= 2) {
+        int maxn = style == 0 ? 100 : style == 1 ? 25 : 9;
+        char key[32];
+        snprintf(key, sizeof key, "levelnum_%d_%d", style, num >= 0 && num <= maxn ? num : (style == 0 ? 100 : 0));
+        const C2D_Image *img = sprite_ui(key);
+        if (img) { sprites_draw(img, cx, cy, scale, dark, 0.26f); return; }
+    }
+
     if (style == 0 || style == 1) {
         char label[8];
         if (style == 0) snprintf(label, sizeof label, "%d", num);
@@ -718,6 +728,35 @@ static void draw_undotooltip(void) {
     }
 }
 
+/* Menus: the top screen was black. It shows the title of the PC version (objects Title_*:
+   the level scene of Title_background and "BABA IS YOU" in 36x120 letters that wobble; from
+   tools/extract_images.py), unless a menu uses the top screen itself (the save slots). */
+static void draw_title(void) {
+    for (int id = host_first(); id; id = host_next(id)) {
+        HostObj *o = host_obj(id);
+        if (o->top && o->u.visible) return;             /* the top screen is in use */
+    }
+    const C2D_Image *bg = sprite_ui("title_background");
+    if (bg) {
+        float k = TOP_H / (float)bg->subtex->height;    /* 432 -> 240, the sides are cut */
+        C2D_DrawImageAt(*bg, (TOP_W - bg->subtex->width * k) * 0.5f, 0, 0.1f, NULL, k, k);
+        C2D_DrawRectSolid(0, 0, 0.15f, TOP_W, TOP_H, C2D_Color32(0, 0, 0, 90));   /* letters stand out */
+    }
+    static const char word[] = "baba is you";
+    const float adv = 34, gap = 20;
+    float x = (TOP_W - (9 * adv + 2 * gap)) * 0.5f + adv * 0.5f;
+    int wobble = sprites_wobble_frame();
+    for (const char *p = word; *p; p++) {
+        if (*p == ' ') { x += gap; continue; }
+        char name[16];
+        snprintf(name, sizeof name, "title_%c_%d", *p, (wobble - 1) % 3);
+        const C2D_Image *img = sprite_ui(name);
+        bool is = (p - word) >= 5 && (p - word) <= 6;    /* "is" white, "baba" and "you" pink */
+        if (img) sprites_draw(img, x, TOP_H * 0.5f, 1, is ? COL(0, 3) : COL(4, 1), 0.5f);
+        x += adv;
+    }
+}
+
 void render_frame(void) {
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
     C2D_TextBufClear(tbuf);
@@ -729,7 +768,10 @@ void render_frame(void) {
         draw_level();
         sequences_draw_top();
         if (!seq && !in_game()) draw_pause_rules();   /* pause menu: rules over the dimmed level */                 /* intro flowers, ending objects, credits roll */
-    } else draw_ui(true);                     /* menus: top-screen elements (e.g. save slots) */
+    } else {
+        draw_title();                         /* if the menu leaves the top screen free */
+        draw_ui(true);                        /* menus: top-screen elements (e.g. save slots) */
+    }
     transition_draw();
 
     C2D_TargetClear(bot, COL(0, 4));

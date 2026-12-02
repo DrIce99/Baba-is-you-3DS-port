@@ -10,6 +10,7 @@ static int map_w, map_h;
 
 static bool ui_on_top;
 void MF_uiscreen(int top) { ui_on_top = top != 0; }
+int  MF_uiscreen_top(void) { return ui_on_top ? 1 : 0; }
 
 HostObj *host_obj(int id) {
     int i = id - ID_BASE;

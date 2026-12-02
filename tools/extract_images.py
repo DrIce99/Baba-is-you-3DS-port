@@ -110,6 +110,30 @@ UI_IMAGES += [(k, f'credit_{d}_{f}')
               for d, frames in enumerate(ENDING_CREDITS)
               for f, k in enumerate(frames)]
 
+# Title screen of the PC version (objects Title_b, Title_a, ... and Title_background, from
+# their constructors): shown on the top screen in the menus. Letters 36x120, 3 wobble frames;
+# only the first frame of the background (792x432, 2 MB as a texture).
+TITLE_LETTERS = {'b': [77, 114, 182], 'a': [211, 581, 582], 'i': [803, 901, 902],
+                 's': [906, 908, 909], 'y': [583, 592, 595], 'o': [596, 597, 605],
+                 'u': [608, 609, 610]}
+UI_IMAGES += [(k, f'title_{c}_{f}') for c, frames in TITLE_LETTERS.items() for f, k in enumerate(frames)]
+UI_IMAGES += [(989, 'title_background')]
+
+# Map level icons: object Editor_levelnum, one static 16x16 frame per value; the direction is
+# VISUALSTYLE: 0 numbers 00-99 (+ "?" at 100), 1 letters a-z, 2 dots (0-9 = 1-10 dots, 9 = the
+# single big dot). Written as UI/levelnum_<style>_<n>.spr.
+LEVELNUM = [
+    [10, 12, 16, 17, 22, 28, 29, 32, 36, 42, 44, 45, 46, 61, 64, 66, 68, 69, 70, 73, 74, 75, 6, 78,
+     80, 84, 92, 93, 98, 100, 102, 106, 110, 111, 118, 128, 133, 137, 142, 148, 149, 152, 155, 157,
+     158, 159, 160, 161, 162, 164, 167, 169, 172, 173, 174, 175, 189, 192, 194, 196, 223, 224, 227,
+     230, 231, 241, 253, 254, 255, 258, 259, 261, 272, 274, 307, 308, 309, 316, 319, 322, 323, 327,
+     329, 330, 335, 343, 345, 346, 347, 352, 382, 391, 393, 394, 395, 397, 398, 400, 401, 450, 461],
+    [552, 559, 796, 1034, 1036, 1037, 1123, 1124, 1125, 1126, 31, 62, 65, 67, 2, 81, 79, 82, 83, 86,
+     88, 90, 99, 89, 116, 125],
+    [462, 463, 464, 465, 466, 470, 471, 76, 501, 502],
+]
+UI_IMAGES += [(k, f'levelnum_{st}_{n}') for st, frames in enumerate(LEVELNUM) for n, k in enumerate(frames)]
+
 # level transition (MMF objects Transition_blob / Transition_bigblob, dotransition() in effects.c)
 UI_IMAGES += [(234, 'transition_blob'), (572, 'transition_bigblob')]
 UI_IMAGES += [(k, f'levelparticle_{d}_{f}')

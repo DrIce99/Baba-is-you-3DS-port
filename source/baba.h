@@ -480,7 +480,8 @@ void  MF_layerunset(int layer, int x, int y);                 /* map[layer]:unse
 void  MF_sublayer(int a, int x, int y, int dir);
 void  MF_setsublayer(int a, int x, int y, int z, int dir);
 void  MF_leveldata(int unitid);
-void  MF_uiscreen(int top);   /* 3DS: UI objects created next go to the top screen (1) or the bottom one (0) */
+void  MF_uiscreen(int top);
+int   MF_uiscreen_top(void);   /* 3DS: 1 if UI objects are being created on the top screen */   /* 3DS: UI objects created next go to the top screen (1) or the bottom one (0) */
 
 /* ================= undo.c / update.c (undo / action queue) ================= */
 int  findupdate(int unitid, PendingUpdate *out, int max);   /* pending "update" actions of a unit */
