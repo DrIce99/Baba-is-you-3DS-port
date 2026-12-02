@@ -20,5 +20,9 @@ Assets.dat
 *.smdh
 *.cia
 
+# CIA banner, generated from Assets.dat with tools/make_banner.py
+cia/banner.png
+cia/banner.wav
+
 # Python
 __pycache__/

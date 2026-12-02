@@ -173,7 +173,7 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean
+.PHONY: all clean cia
 
 #---------------------------------------------------------------------------------
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
@@ -195,7 +195,24 @@ endif
 #---------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(TARGET).cia $(GFXBUILD)
+
+#---------------------------------------------------------------------------------
+# CIA (installable from the HOME menu, e.g. with FBI). Needs makerom and bannertool, which
+# are not part of devkitPro: put them in the PATH or pass MAKEROM=... BANNERTOOL=...
+# The banner comes from the game: run tools/make_banner.py once (cia/banner.png, banner.wav).
+# The RomFS is taken from romfs/ (cia/babaisyou.rsf), as in the .3dsx.
+#---------------------------------------------------------------------------------
+MAKEROM    ?= makerom
+BANNERTOOL ?= bannertool
+
+cia: all
+	@test -f cia/banner.png || (echo "cia/banner.png missing: python tools/make_banner.py <Assets.dat>" && false)
+	@mkdir -p $(BUILD)
+	@$(BANNERTOOL) makebanner -i cia/banner.png -a cia/banner.wav -o $(BUILD)/banner.bnr
+	@$(BANNERTOOL) makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png -o $(BUILD)/icon.icn
+	@$(MAKEROM) -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf cia/babaisyou.rsf 		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr -exefslogo -target t
+	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------
 $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s

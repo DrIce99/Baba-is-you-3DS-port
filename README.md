@@ -874,7 +874,9 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
 - [ ] Editor di livelli e livelli personalizzati (menu nascosti dal profilo `"n"`).
 - [ ] Lingue diverse dall'inglese (servirebbero i glifi nel font).
 - [ ] Secondo giocatore (`YOU2`).
-- [ ] Pacchetto `.cia` con banner e installazione nel menu HOME (`makerom`, `bannertool`).
+- [x] Pacchetto `.cia` con banner e installazione nel menu HOME (`makerom`, `bannertool`).
+  - Preparato: `make cia`, `cia/babaisyou.rsf`, `tools/make_banner.py`; passaggi nella
+    sezione 11 (da provare con i due tool installati).
 
 ## 10. Distribuzione
 
@@ -884,3 +886,59 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
 - Scrivere un `README.md` con: requisiti (devkitPro, Python + Pillow), struttura delle
   cartelle, conversione, compilazione e crediti
   (gioco di Arvi Teikari; conversione Lua-C: DrIce).
+
+## 11. Compilazione, installazione e test su 3DS
+
+### Requisiti
+- **devkitPro** con il gruppo `3ds-dev` (devkitARM, libctru, citro2d/citro3d, tools come
+  `3dsxtool`, `smdhtool`, `3dslink`) e **`3ds-libvorbisidec`** per la musica:
+  `dkp-pacman -S 3ds-dev 3ds-libvorbisidec` (dalla shell MSYS2 di devkitPro).
+- **Python 3** con **Pillow** (`pip install pillow`) per gli script di `tools/`.
+- La **propria copia** di Baba Is You per PC (cartella `Data/` e `Assets.dat`).
+
+### Dati del gioco (una volta, non vanno su git)
+1. `Data/` del gioco → `romfs/Data/` (sprite, livelli, palette già convertiti, vedi sezioni 1–2).
+2. Musica: `Data/Music` → `romfs/Data/Music` (opzionale ma consigliato per Old 3DS:
+   `python tools/convert_audio.py romfs/Data`, serve ffmpeg).
+3. Effetti sonori: `python tools/extract_sounds.py <gioco>/Assets.dat --named-only`.
+4. Font, interfaccia, particelle, finale, titolo, numeri della mappa:
+   `python tools/extract_images.py <gioco>/Assets.dat`.
+5. Solo per il CIA: `python tools/make_banner.py <gioco>/Assets.dat` (banner del menu HOME).
+
+### Compilare il `.3dsx`
+Dalla shell MSYS2 di devkitPro (`C:\devkitPro\msys2\usr\bin\bash.exe -l`), nella cartella
+del progetto: `make` → **`babaisyou.3dsx`** (circa 100 MB, la romfs è inclusa nel file).
+Se sono cambiati solo i file di `romfs/`, il Makefile non se ne accorge: cancellare prima
+`babaisyou.3dsx` (`rm -f babaisyou.3dsx && make`). `make clean` cancella tutto.
+
+### Provare su 3DS **senza** CIA (basta il `.3dsx`)
+Il CIA **non serve** per provare il gioco: il `.3dsx` si avvia dall'**Homebrew Launcher**.
+Serve una console con homebrew (custom firmware **Luma3DS**, guida: 3ds.hacks.guide).
+1. **Firmware audio**: la prima volta avviare **DSP1** sulla console, che crea
+   `sdmc:/3ds/dspfirm.cdc` (senza, il gioco parte ma muto; vedi sezione 3).
+2. **Copiare** `babaisyou.3dsx` sulla SD in `sdmc:/3ds/babaisyou/babaisyou.3dsx` (o direttamente
+   in `sdmc:/3ds/`).
+3. Aprire l'**Homebrew Launcher** (con Luma3DS: menu Rosalina L+↓+SELECT → "Miscellaneous
+   options" → "Switch the hb. title to the current app", poi aprire quell'applicazione; oppure
+   come indicato dalla propria installazione) e scegliere **Baba Is You**.
+4. In alternativa, **senza togliere la SD**: nell'Homebrew Launcher premere **Y** (NetLoader),
+   poi sul PC `3dslink babaisyou.3dsx` (o `3dslink -a <ip della console> babaisyou.3dsx`).
+   Con ~100 MB il trasferimento via Wi-Fi è lento: per prove ripetute conviene la SD.
+- Salvataggi e log in `sdmc:/3ds/babaisyou/` (`log.txt`: righe `DIAG`, vedi sezioni 3 e 7).
+
+### Creare e installare il `.cia` (icona nel menu HOME)
+1. Scaricare **makerom** (progetto Project_CTR, releases su GitHub) e **bannertool** (releases
+   su GitHub): non fanno parte di devkitPro. Mettere i due `.exe` in `C:\devkitPro\tools\bin`
+   (già nel PATH della shell di devkitPro) oppure passarli a make:
+   `make cia MAKEROM=/percorso/makerom BANNERTOOL=/percorso/bannertool`.
+2. Generare il banner una volta: `python tools/make_banner.py <gioco>/Assets.dat`
+   (`cia/banner.png` con il titolo del gioco, `cia/banner.wav` silenzioso).
+3. `make cia` → **`babaisyou.cia`** (compila anche il `.3dsx` se serve). Impostazioni in
+   `cia/babaisyou.rsf`: titolo, `UniqueId` 0xBABA1 (cambiarlo se va in conflitto con un altro
+   titolo installato), 64 MB su Old 3DS / 124 MB e 804 MHz su New 3DS, romfs da `romfs/`.
+4. Copiare `babaisyou.cia` sulla SD, aprire **FBI** sulla console → SD → `babaisyou.cia` →
+   "Install CIA" (oppure "Install and delete CIA"). Il gioco compare nel menu HOME.
+- Il CIA usa le stesse cartelle del `.3dsx` (salvataggi in `sdmc:/3ds/babaisyou/`, firmware
+  audio in `sdmc:/3ds/dspfirm.cdc`). Per aggiornarlo basta reinstallare il nuovo CIA.
+- [ ] Il target `make cia` è stato verificato solo a secco (`make -n cia`): makerom e bannertool
+  non erano installati. Da provare la prima creazione reale e l'installazione con FBI.
