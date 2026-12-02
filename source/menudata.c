@@ -102,9 +102,10 @@ static void pause_enter(const char *parent, const char *name, const char *bid) {
     y += tilesize;
     createbutton("return", mx, y, 2, 8, 1, L("pause_returnmap"), name, 1, 3, bid, leveltree.count <= 1, 0);
     y += tilesize * 1.5; button("returnmain", mx, y, 8, 1, L("pause_returnmain"), name, 1, 3, bid);
-    y += tilesize * 1.5;
 
-    writerules(parent, name, mx, y);
+    /* 3DS: the rules list (writerules) is drawn on the top screen by render3ds.c
+       (draw_pause_rules), over the dimmed level: on the bottom screen it did not fit */
+    (void)parent;
 }
 
 static void settings_enter(const char *parent, const char *name, const char *bid) {

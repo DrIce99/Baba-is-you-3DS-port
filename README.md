@@ -702,8 +702,26 @@ oggetti → `tools/extract_images.py`, tabelle `SEQUENCE_OBJECTS` e `ENDING_CRED
     suggerimento undo/restart che compare sopra i pulsanti.
 
 ### Menu
-- [ ] **Pausa**: con molti livelli l'elenco regole di `writerules()` esce dallo schermo.
+- [x] **Pausa**: con molti livelli l'elenco regole di `writerules()` esce dallo schermo.
       Spostarlo sullo schermo superiore con `MF_uiscreen(1)` (come per gli slot).
+  - Non con `MF_uiscreen(1)`: sullo schermo superiore in pausa c'è il livello, e le lettere del
+    menu ci finirebbero sopra illeggibili; inoltre `writerules()` impagina in colonne da 160 px,
+    troppo strette per le regole con condizioni. Ora `pause_enter()` non chiama più
+    `writerules()` (sotto restano solo i pulsanti) e `draw_pause_rules()` (`render3ds.c`)
+    scrive le regole **sullo schermo superiore, sopra il livello scurito**: titolo "rules:", le
+    righe di `rule_text()` in una colonna da 38 caratteri, due da 19 se non bastano, "..." se
+    neanche così. Le righe sono costruite da `rule_lines()`, condivisa con il pannello inferiore.
+    Con `TEXT IS HIDE` l'elenco è vuoto, come nell'originale.
+  - Correzioni dopo la prova su Azahar:
+    - in pausa le icone dei tutorial del livello (`ControlIcon` "InGame") comparivano sullo
+      schermo inferiore: `draw_ui()` disegnava tutte le `ControlIcon`; ora salta quelle del
+      livello e del suggerimento undo/restart (le disegnano `draw_level()` e il pannello);
+    - **profondità**: citro2d disegna con il depth test attivo, quindi vince la profondità più
+      alta, non l'ordine. Il testo era sempre a 0,5: l'elenco regole finiva sotto il velo (0,95)
+      e le lettere delle icone (B, START) sotto il loro cerchio/pillola (0,85), invisibili. Ora
+      `text_depth` alza il testo dove serve (lettere delle icone, regole della pausa).
+  - [ ] Test su Azahar: pausa nei livelli 1 e 3 (nessuna icona sotto, regole visibili sopra),
+    pausa con molte regole, lettere B/START dentro le icone dei tutorial.
 - [ ] **Impostazioni**: verificare che le etichette degli slider ("input repeat delay:") non
       escano a sinistra; eventualmente accorciarle o spostare gli slider a destra.
 - [ ] **Testi lunghi** (`intro_mmf2`, alcune lingue): andare a capo automaticamente

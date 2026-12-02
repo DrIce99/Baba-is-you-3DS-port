@@ -10,11 +10,16 @@ static C2D_TextBuf tbuf;
 
 #define COL(c1, c2) sprites_colour(c1, c2)
 
+/* citro2d draws with the depth test on: what has the higher depth wins, whatever the order.
+   Text is at 0.5 by default; something drawn over other shapes (the letter inside a control
+   icon, the rules over the pause veil) raises it with text_depth. */
+static float text_depth = 0.5f;
+
 static void text(const char *s, float x, float y, float scale, u32 col, bool center) {
     C2D_Text t;
     C2D_TextParse(&t, tbuf, s);
     C2D_TextOptimize(&t);
-    C2D_DrawText(&t, C2D_WithColor | (center ? C2D_AlignCenter : 0), x, y, 0.5f, scale, scale, col);
+    C2D_DrawText(&t, C2D_WithColor | (center ? C2D_AlignCenter : 0), x, y, text_depth, scale, scale, col);
 }
 
 /* Game font (sprite_glyph): 8x24 glyphs, 7x13 visible, centred on the hotspot. FONT_ADV is the
@@ -25,7 +30,7 @@ static void text(const char *s, float x, float y, float scale, u32 col, bool cen
 static void font_char(unsigned char c, float cx, float cy, float scale, u32 col) {
     if (c == ' ') return;
     const C2D_Image *g = sprite_glyph(c);
-    if (g) { sprites_draw(g, cx, cy, scale, col, 0.5f); return; }
+    if (g) { sprites_draw(g, cx, cy, scale, col, text_depth); return; }
     if (c >= 0x80) return;                                  /* lone byte: not valid UTF-8 */
     char s[2] = { (char)c, 0 };
     text(s, cx, cy - 8 * scale, 0.5f * scale, col, true);
@@ -167,6 +172,8 @@ static void draw_control_icon(const char *action, float cx, float cy, float size
     u32 fg = COL(0, 3), bg = COL(0, 4);
     float z = 0.85f;
     if (!b[0]) return;
+    float saved = text_depth;
+    text_depth = z + 0.01f;                  /* letters ("START", "B"...) above their shape */
 
     if (streq(b, "DPAD")) {
         float t = size * 0.34f, l = size;
@@ -185,14 +192,16 @@ static void draw_control_icon(const char *action, float cx, float cy, float size
         C2D_DrawCircleSolid(cx - w / 2 + h / 2, cy, z, h / 2, fg);
         C2D_DrawCircleSolid(cx + w / 2 - h / 2, cy, z, h / 2, fg);
         text("START", cx, cy - h * 0.42f, h / 28.0f, bg, true);
+        text_depth = saved;
     } else {
         if (streq(b, "L")) C2D_DrawRectSolid(cx - size * 0.65f, cy - size * 0.42f, z, size * 1.3f, size * 0.84f, fg);
         else C2D_DrawCircleSolid(cx, cy, z, size / 2, fg);
         if (screen_size >= 15) {                           /* game font glyphs are 13 px tall */
             const C2D_Image *g = sprite_glyph((unsigned char)b[0]);
-            if (g) { sprites_draw(g, cx + 0.5f, cy, size / screen_size, bg, z + 0.01f); return; }
+            if (g) { sprites_draw(g, cx + 0.5f, cy, size / screen_size, bg, z + 0.01f); text_depth = saved; return; }
         }
         text(b, cx, cy - size * 0.36f, size / 36.0f, bg, true);
+        text_depth = saved;
     }
 }
 
@@ -536,6 +545,62 @@ static void draw_header(float *y) {
     *y = text_wrapped(generaldata->strings[LEVELNAME], *y, COL(0, 3), 30, LINE_H) + 6;
 }
 
+/* the rules as lines of at most `width` characters (a long rule continues indented); 0 lines
+   with TEXT IS HIDE, as writerules() */
+#define RULE_LINES_MAX 96
+static int rule_lines(char lines[][48], int width) {
+    MatchList texthide = {0};
+    bool hidden = findfeature("text", "is", "hide", &texthide);
+    ml_free(&texthide);
+    if (hidden) return 0;
+    int n = 0;
+    for (int i = 0; i < visualfeatures.count && n < RULE_LINES_MAX; i++) {
+        char text[USTRLEN * 2];
+        rule_text(visualfeatures.items[i], text, sizeof text);
+        const char *p = text;
+        bool first = true;
+        while (*p && n < RULE_LINES_MAX) {
+            int w = first ? width : width - 2, len = (int)strlen(p);
+            if (len > w) {
+                len = w;
+                while (len > 0 && p[len] != ' ') len--;
+                if (len == 0) len = w;
+            }
+            snprintf(lines[n++], 48, "%s%.*s", first ? "" : "  ", len, p);
+            p += len;
+            while (*p == ' ') p++;
+            first = false;
+        }
+    }
+    return n;
+}
+
+/* Pause: the rules list of writerules() did not fit the bottom screen with many rules. It is
+   drawn on the top screen instead, over the level dimmed by a dark veil: one column of 38
+   characters, two of 19 if they do not fit, "..." if even those are not enough. */
+static void draw_pause_rules(void) {
+    static char lines[RULE_LINES_MAX][48];
+    C2D_DrawRectSolid(0, 0, 0.96f, TOP_W, TOP_H, C2D_Color32(0, 0, 0, 170));
+    float saved = text_depth;
+    text_depth = 0.97f;                      /* above the veil (depth test) */
+    char title[USTRLEN];
+    langtext("rules", title, sizeof title);
+    strncat(title, ":", sizeof title - strlen(title) - 1);
+    font_text(title, TOP_W * 0.5f, 6, 1, COL(0, 1), true);
+
+    const float top = 26, lh = 14;
+    int per_col = (int)((TOP_H - top - 4) / lh);
+    int n = rule_lines(lines, 38), cols = 1;
+    if (n > per_col) { n = rule_lines(lines, 19); cols = 2; }
+    int shown = n > per_col * cols ? per_col * cols - 1 : n;
+    for (int i = 0; i < shown; i++) {
+        float x = cols == 1 ? 10 : 6 + (i / per_col) * (TOP_W / 2);
+        font_text(lines[i], x, top + (i % per_col) * lh, 1, COL(0, 3), false);
+    }
+    if (shown < n) font_text("...", 6 + (TOP_W / 2), top + (per_col - 1) * lh, 1, COL(0, 1), false);
+    text_depth = saved;
+}
+
 static void draw_rules_and_touch(void) {
     float y = 4;
     draw_header(&y);
@@ -550,32 +615,9 @@ static void draw_rules_and_touch(void) {
         rules_end -= 3 * LINE_H + 4;
     }
 
-    MatchList texthide = {0};
-    bool hidden = findfeature("text", "is", "hide", &texthide);     /* as writerules() */
-    ml_free(&texthide);
-
-    if (show_rules && !hidden) {
-        /* all the lines first (a rule longer than 30 characters continues indented) */
-        static char lines[96][40];
-        int n = 0;
-        for (int i = 0; i < visualfeatures.count && n < 96; i++) {
-            char text[USTRLEN * 2];
-            rule_text(visualfeatures.items[i], text, sizeof text);
-            const char *p = text;
-            bool first = true;
-            while (*p && n < 96) {
-                int width = first ? 30 : 28, len = (int)strlen(p);
-                if (len > width) {
-                    len = width;
-                    while (len > 0 && p[len] != ' ') len--;
-                    if (len == 0) len = width;
-                }
-                snprintf(lines[n++], sizeof lines[0], "%s%.*s", first ? "" : "  ", len, p);
-                p += len;
-                while (*p == ' ') p++;
-                first = false;
-            }
-        }
+    if (show_rules) {
+        static char lines[RULE_LINES_MAX][48];
+        int n = rule_lines(lines, 30);
         float top = y, room = rules_end - top;
         rules_scroll_max = fmaxf(0, n * LINE_H - room);
         if (rules_scroll > rules_scroll_max) rules_scroll = rules_scroll_max;
@@ -627,6 +669,9 @@ static void draw_ui(bool top_screen) {
             C2D_DrawRectSolid(u->x - w / 2, u->y - 2, 0.4f, w, 4, COL(o->c1, o->c2));
             C2D_DrawRectSolid(u->x - w / 2 + k * w - 4, u->y - 6, 0.45f, 8, 12, COL(1, 4));
         } else if (streq(u->className, "ControlIcon")) {   /* controls menu: button of each action */
+            /* the tutorial icons of the level ("InGame") and the undo tooltip are drawn by
+               draw_level() / draw_rules_and_touch(): in the pause menu they ended up here */
+            if (streq(u->strings[BUTTONID], "InGame") || streq(u->strings[BUTTONID], "UndoTooltip")) continue;
             draw_control_icon(u->strings[BUTTONNAME], (float)u->x, (float)u->y, 16, 16);
         } else if (streq(u->className, "Letter")) {
             float x = u->x, y = u->y;
@@ -682,7 +727,8 @@ void render_frame(void) {
     bool seq = sequences_active(), full = sequences_fullscreen();
     if (seq || in_game() || (menu.count > 0 && streq(menu.data[0], "pause"))) {
         draw_level();
-        sequences_draw_top();                 /* intro flowers, ending objects, credits roll */
+        sequences_draw_top();
+        if (!seq && !in_game()) draw_pause_rules();   /* pause menu: rules over the dimmed level */                 /* intro flowers, ending objects, credits roll */
     } else draw_ui(true);                     /* menus: top-screen elements (e.g. save slots) */
     transition_draw();
 
